@@ -4,6 +4,7 @@ import {
   activeAlerts, ApiError, getOverview, notificationId, notifyFreshAlerts, parseOverview, quotaState,
   readNotificationLedger, resetCountdown, type UsageOverview,
 } from './api';
+import { roiFixture, subscriptionsFixture } from './roi-fixture';
 
 const NOW = Date.parse('2026-10-04T17:00:00Z');
 const RESET = '2026-10-04T18:00:00Z';
@@ -93,6 +94,45 @@ describe('AI Usage contract and proxy', () => {
     await expect(getOverview(signal, html)).rejects.toMatchObject({ status: 502 });
     await expect(getOverview(signal, respond({}, 401))).rejects.toMatchObject({ message: 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบอีกครั้ง', status: 401 });
     await expect(getOverview(signal, respond({ ...fixture(), providers: [] }))).rejects.toBeInstanceOf(ApiError);
+  });
+});
+
+describe('additive subscription ROI fields', () => {
+  it('parses an older response without subscriptions or ROI', () => {
+    const parsed = parseOverview(fixture());
+    expect(parsed.subscriptions).toBeUndefined();
+    expect(parsed.roi).toBeUndefined();
+  });
+  it('parses all five subscriptions and ROI while keeping the two quota providers', () => {
+    const parsed = parseOverview({ ...fixture(), subscriptions: subscriptionsFixture(), roi: roiFixture() });
+    expect(parsed.providers).toHaveLength(2);
+    expect(parsed.subscriptions?.map(item => item.id)).toEqual(['claude', 'codex', 'gemini', 'grok', 'muse']);
+    expect(parsed.subscriptions?.filter(item => item.consider_pausing).map(item => item.id)).toEqual(['grok']);
+    expect(parsed.roi).toMatchObject({ ai_spend_thb: 6050, profit_to_ai_ratio: 4.9587, target_ratio: 3, ratio_status: 'meets_target', budget_status: 'within_band' });
+  });
+  it('keeps incomplete spend with unknown ratio rather than inventing a partial ratio', () => {
+    const roi = { ...roiFixture(), ai_spend_thb: null, spend_complete: false, missing_fees: ['gemini'], profit_to_ai_ratio: null,
+      ratio_status: 'unknown', ai_spend_percent_of_revenue: null, budget_status: 'unknown', verdict: 'incomplete' };
+    expect(parseOverview({ ...fixture(), roi }).roi).toMatchObject({ verdict: 'incomplete', ai_spend_thb: null, missing_fees: ['gemini'] });
+    // A known ratio built from partial spend would overstate value.
+    expect(parseOverview({ ...fixture(), roi: { ...roi, ratio_status: 'meets_target', profit_to_ai_ratio: 9 } }).roi).toBeUndefined();
+  });
+  it.each([
+    ['unknown verdict', { roi: { ...roiFixture(), verdict: 'great' } }],
+    ['string ratio', { roi: { ...roiFixture(), profit_to_ai_ratio: '4.9' } }],
+    ['inverted budget band', { roi: { ...roiFixture(), budget_band_thb: { min: 10000, max: 5000 } } }],
+    ['unknown pause id', { roi: { ...roiFixture(), consider_pausing: ['other'] } }],
+    ['missing subscription', { subscriptions: subscriptionsFixture().slice(0, 4) }],
+    ['reordered subscriptions', { subscriptions: subscriptionsFixture().reverse() }],
+    ['negative fee', { subscriptions: subscriptionsFixture().map((item, index) => index ? item : { ...item, monthly_fee_thb: -1 }) }],
+  ])('drops a malformed additive block (%s) without hiding quota data', (_, patch) => {
+    const parsed = parseOverview({ ...fixture(), subscriptions: subscriptionsFixture(), roi: roiFixture(), ...patch });
+    expect(parsed.providers).toHaveLength(2);
+    if ('roi' in patch) { expect(parsed.roi).toBeUndefined(); expect(parsed.subscriptions).toHaveLength(5); }
+    else { expect(parsed.subscriptions).toBeUndefined(); expect(parsed.roi).toBeDefined(); }
+  });
+  it('still requires exactly the two quota providers when ROI is present', () => {
+    expect(() => parseOverview({ ...fixture(), providers: [fixture().providers[0]], subscriptions: subscriptionsFixture(), roi: roiFixture() })).toThrow(ApiError);
   });
 });
 

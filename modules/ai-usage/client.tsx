@@ -6,6 +6,7 @@ import {
   notifyFreshAlerts, quotaState, readNotificationLedger, resetCountdown,
   type UsageOverview, type UsageProvider, type UsageWindow,
 } from './api';
+import RoiSection from './roi';
 
 const ENABLED_KEY = 'solo-ai-usage.notifications.enabled';
 const money = (value: number | null | undefined) => value == null ? 'ยังไม่ระบุ' :
@@ -192,6 +193,8 @@ export default function AiUsageClient() {
       <p>{useBeforeReset.length ? useBeforeReset[0].alert.message : loading && !data ? 'กำลังอ่านโควตาเพื่อดูว่าบริการไหนควรใช้ก่อน' :
         !connected ? 'รอข้อมูลโควตาล่าสุด ก่อนแนะนำว่าควรใช้บริการไหน' : 'ยังไม่มีรอบที่ต้องรีบใช้ ใช้ AI ช่วยงานที่ค้างโดยไม่ต้องใช้โควตาให้หมดทุกครั้ง'}</p>
       {useBeforeReset.length > 0 && <small>{resetCountdown(useBeforeReset[0].alert.resets_at, currentNow)} · {bangkokTime(useBeforeReset[0].alert.resets_at)} (กรุงเทพฯ)</small>}</div></section>
+
+    {data && <RoiSection roi={data.roi} subscriptions={data.subscriptions} />}
 
     <section aria-labelledby="providers-title"><div className="section-heading"><h2 id="providers-title">แพ็กและโควตา</h2><span>โควตาแยกตามรอบของแต่ละบริการ</span></div>
       {data ? <div className="provider-grid">{data.providers.map(provider => <ProviderCard key={provider.id} provider={provider} overview={data} now={currentNow} fetchStale={Boolean(error)} />)}</div> :

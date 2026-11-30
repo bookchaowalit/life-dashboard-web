@@ -15,9 +15,27 @@ export type UsageProvider = {
   session: { estimated_cost_usd: number | null; input_tokens: number | null; output_tokens: number | null };
   api_billed_cost_usd: null; alerts: UsageAlert[]; next_action: string;
 };
+export type SubscriptionId = 'claude' | 'codex' | 'gemini' | 'grok' | 'muse';
+export type UsageSubscription = {
+  id: SubscriptionId; name: string; plan: string | null; monthly_fee_thb: number | null; has_quota_collector: boolean;
+  usage: { signal: 'quota' | 'self_reported' | 'unknown'; level: 'active' | 'near_zero' | 'unknown';
+    used_percent: number | null; active_days_30d: number | null };
+  consider_pausing: boolean;
+};
+export type UsageRoi = {
+  currency: 'THB'; month: string | null; ai_spend_thb: number | null; spend_complete: boolean; missing_fees: SubscriptionId[];
+  revenue_thb: number | null; profit_before_ai_thb: number | null; profit_to_ai_ratio: number | null; target_ratio: number;
+  ratio_status: 'meets_target' | 'below_target' | 'unknown'; max_ai_spend_by_ratio_thb: number | null;
+  ai_spend_percent_of_revenue: number | null; budget_band_percent: { min: number; max: number };
+  budget_band_thb: { min: number; max: number } | null;
+  budget_status: 'under_band' | 'within_band' | 'over_band' | 'unknown'; consider_pausing: SubscriptionId[];
+  verdict: 'paying_for_itself' | 'not_paying_for_itself' | 'no_spend' | 'incomplete'; message: string;
+};
 export type UsageOverview = {
   schema_version: 'solo-empire.ai-usage.v1'; generated_at: string; providers: UsageProvider[];
   summary: { connected: number; monthly_fee_usd: number | null; fees_complete: boolean };
+  /** Additive in v1: absent from older API responses, and dropped when malformed. */
+  subscriptions?: UsageSubscription[]; roi?: UsageRoi;
 };
 export type ActiveAlert = { provider: UsageProvider; alert: UsageAlert };
 
@@ -62,6 +80,48 @@ function validProvider(value: unknown): value is UsageProvider {
     window.id === alert.window_id && window.resets_at !== null && Date.parse(window.resets_at) === Date.parse(alert.resets_at)));
 }
 
+const SUBSCRIPTION_IDS: SubscriptionId[] = ['claude', 'codex', 'gemini', 'grok', 'muse'];
+const oneOf = <T extends string>(value: unknown, allowed: readonly T[]): value is T =>
+  typeof value === 'string' && (allowed as readonly string[]).includes(value);
+const finite = (value: unknown): value is number => typeof value === 'number' && Number.isFinite(value);
+const nullableFinite = (value: unknown) => value === null || finite(value);
+const subscriptionIds = (value: unknown) => Array.isArray(value) && value.length <= SUBSCRIPTION_IDS.length &&
+  value.every(id => oneOf(id, SUBSCRIPTION_IDS)) && new Set(value).size === value.length;
+const band = (value: unknown): value is { min: number; max: number } =>
+  record(value) && nonnegative(value.min) && nonnegative(value.max) && value.min <= value.max;
+
+function validSubscription(value: unknown): value is UsageSubscription {
+  return record(value) && oneOf(value.id, SUBSCRIPTION_IDS) && text(value.name) && nullableText(value.plan) &&
+    nullableNumber(value.monthly_fee_thb) && typeof value.has_quota_collector === 'boolean' && record(value.usage) &&
+    oneOf(value.usage.signal, ['quota', 'self_reported', 'unknown'] as const) &&
+    oneOf(value.usage.level, ['active', 'near_zero', 'unknown'] as const) && percent(value.usage.used_percent) &&
+    (value.usage.active_days_30d === null || (Number.isInteger(value.usage.active_days_30d) &&
+      nonnegative(value.usage.active_days_30d) && value.usage.active_days_30d <= 30)) &&
+    typeof value.consider_pausing === 'boolean';
+}
+
+function validSubscriptions(value: unknown): value is UsageSubscription[] {
+  return Array.isArray(value) && value.length === SUBSCRIPTION_IDS.length && value.every(validSubscription) &&
+    value.every((item, index) => item.id === SUBSCRIPTION_IDS[index]);
+}
+
+function validRoi(value: unknown): value is UsageRoi {
+  return record(value) && value.currency === 'THB' &&
+    (value.month === null || (typeof value.month === 'string' && /^\d{4}-(0[1-9]|1[0-2])$/.test(value.month))) &&
+    nullableNumber(value.ai_spend_thb) && typeof value.spend_complete === 'boolean' && subscriptionIds(value.missing_fees) &&
+    nullableNumber(value.revenue_thb) && nullableFinite(value.profit_before_ai_thb) && nullableFinite(value.profit_to_ai_ratio) &&
+    finite(value.target_ratio) && value.target_ratio > 0 &&
+    oneOf(value.ratio_status, ['meets_target', 'below_target', 'unknown'] as const) &&
+    nullableNumber(value.max_ai_spend_by_ratio_thb) && nullableNumber(value.ai_spend_percent_of_revenue) &&
+    band(value.budget_band_percent) && (value.budget_band_thb === null || band(value.budget_band_thb)) &&
+    oneOf(value.budget_status, ['under_band', 'within_band', 'over_band', 'unknown'] as const) &&
+    subscriptionIds(value.consider_pausing) &&
+    oneOf(value.verdict, ['paying_for_itself', 'not_paying_for_itself', 'no_spend', 'incomplete'] as const) &&
+    text(value.message) &&
+    // A ratio from partial spend would overstate value, so a known ratio requires complete spend.
+    (value.ratio_status === 'unknown' || (value.spend_complete && finite(value.profit_to_ai_ratio)));
+}
+
 /** Reject malformed quota data rather than turning missing values into available capacity. */
 export function parseOverview(value: unknown): UsageOverview {
   if (!record(value) || value.schema_version !== 'solo-empire.ai-usage.v1' || !date(value.generated_at) ||
@@ -69,7 +129,13 @@ export function parseOverview(value: unknown): UsageOverview {
     !uniqueIds(value.providers) || !record(value.summary) || !Number.isInteger(value.summary.connected) ||
     !nonnegative(value.summary.connected) || value.summary.connected > 2 || !nullableNumber(value.summary.monthly_fee_usd) ||
     typeof value.summary.fees_complete !== 'boolean') throw new ApiError('ข้อมูลโควตาไม่สมบูรณ์ กรุณารีเฟรชอีกครั้ง', 502);
-  return value as UsageOverview;
+  // ROI fields are additive: older APIs omit them, and a malformed block must not hide valid quota data.
+  const { subscriptions, roi, ...base } = value;
+  return {
+    ...(base as Omit<UsageOverview, 'subscriptions' | 'roi'>),
+    ...(validSubscriptions(subscriptions) ? { subscriptions } : {}),
+    ...(validRoi(roi) ? { roi } : {}),
+  };
 }
 
 export async function getOverview(signal: AbortSignal, fetcher: typeof fetch = fetch): Promise<UsageOverview> {
