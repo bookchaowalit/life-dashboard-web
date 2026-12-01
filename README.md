@@ -138,8 +138,10 @@ Today/Cloud/Production บน hosted mode ตอบ `service_auth_unavailable` �
 legacy Hub token ใช้เฉพาะ explicit nonproduction loopback demo
 
 `GET /api/health` แสดงเฉพาะชื่อ configuration และสถานะ, ไม่มีค่า env/subject/secret/token
-ready เป็น configuration readiness ของ identity และ metadata services ทั้งสี่ ไม่ใช่การตรวจ live backend หรือการยืนยันว่า module อื่นพร้อม
-เมื่อ configuration ไม่ครบตอบ 503 และหน้า login แสดงข้อความสำหรับผู้ดูแล
+ready ใช้ผลตรวจการตั้งค่า identity และ metadata services สี่ตัวที่จำเป็นใน `services`
+`optionalServices` แสดงสถานะการตั้งค่า AI Usage แยกจากบริการที่จำเป็น
+เมื่อ configuration ที่จำเป็นไม่ครบตอบ 503 และหน้า login แสดงข้อความสำหรับผู้ดูแล
+ผลนี้ยืนยันเฉพาะการตั้งค่าฝั่งเว็บ การตรวจว่า backend ตอบได้ให้ใช้ probe ของบริการนั้น
 ตั้ง production และ preview secrets แยกกัน; preview ใช้เฉพาะ isolated test destinations/keys ที่ผู้ดูแลอนุญาต
 
 แนวทาง library: [openid-client example](https://github.com/panva/openid-client/blob/main/examples/oauth.ts),
