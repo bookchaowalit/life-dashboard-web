@@ -175,6 +175,29 @@ describe('trusted host, service tokens and hosted BFF', () => {
 });
 
 describe('public auth routes and readiness', () => {
+  it.each([
+    [undefined, 'unavailable'],
+    ['http://127.0.0.1:3520', 'unavailable'],
+    ['https://usage.example', 'configured'],
+  ])('reports optional AI Usage configuration without blocking required health (%s)', async (origin, status) => {
+    for (const name of ['KNOWLEDGE_API', 'INTEGRATIONS_API', 'SAAS_CATALOG_API']) {
+      vi.stubEnv(`${name}_ORIGIN`, 'https://metadata.example'); vi.stubEnv(`${name}_ALLOW_REMOTE`, 'true');
+    }
+    vi.stubEnv('AI_USAGE_API_ORIGIN', origin);
+    vi.stubEnv('AI_USAGE_API_ALLOW_REMOTE', 'true');
+    const response = await health();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    const body = await response.json();
+    expect(body.services.map((service: { name: string }) => service.name)).toEqual(['accounts', 'integrations', 'saas', 'knowledge']);
+    expect(body.optionalServices).toEqual([{ name: 'ai-usage', status }]);
+    expect(JSON.stringify(body)).not.toContain('usage.example');
+    expect(backendCalls).toHaveLength(0);
+
+    vi.stubEnv('KNOWLEDGE_API_ORIGIN', undefined);
+    expect((await health()).status).toBe(503);
+  });
+
   it('never reports ready or signs service tokens with an RSA key below 2048 bits', async () => {
     for (const name of ['KNOWLEDGE_API', 'INTEGRATIONS_API', 'SAAS_CATALOG_API']) {
       vi.stubEnv(`${name}_ORIGIN`, 'https://metadata.example'); vi.stubEnv(`${name}_ALLOW_REMOTE`, 'true');
