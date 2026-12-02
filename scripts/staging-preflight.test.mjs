@@ -71,6 +71,38 @@ test('complete ephemeral web configuration passes without requiring optional mod
   assert.ok(!report.checks.some((entry) => /TODAY|CLOUD|PRODUCTION_HUB/.test(entry.name)));
 });
 
+test('validates optional AI Usage configuration when staging intends to use it', () => {
+  const baseline = { ...allEnv(), AI_USAGE_API_ALLOW_REMOTE: 'false' };
+  assert.equal(evaluateAll(baseline).ready, true);
+  assert.equal(check(evaluateAll(baseline), 'AI_USAGE_API_ORIGIN'), undefined);
+
+  const enabled = {
+    ...baseline,
+    AI_USAGE_API_ORIGIN: 'https://usage.staging.test',
+    AI_USAGE_API_ALLOW_REMOTE: 'true',
+    AI_USAGE_API_ENV: 'production',
+    AI_USAGE_API_AUTH_ISSUER: 'https://solo.test',
+    AI_USAGE_API_AUTH_SUBJECTS: 'owner-b,owner-a',
+    AI_USAGE_API_AUTH_PUBLIC_KEY: publicPem(rsa),
+  };
+  assert.equal(evaluateWeb(enabled).ready, true);
+  assert.equal(evaluateAll(enabled).ready, true);
+
+  let output;
+  const exit = runCli(['--api', 'ai-usage-api', '--json'], enabled, (text) => { output = text; });
+  assert.equal(exit, 0);
+  assert.equal(JSON.parse(output).target, 'ai-usage-api');
+  assert.ok(!output.includes('owner-a'));
+
+  invalid(evaluateAll({ ...enabled, AI_USAGE_API_AUTH_PUBLIC_KEY: publicPem(otherRsa) }),
+    'AI_USAGE_API_AUTH_PUBLIC_KEY', 'service_key_mismatch');
+  assert.equal(check(evaluateAll({ ...baseline, AI_USAGE_API_ENV: 'production' }), 'AI_USAGE_API_ORIGIN')?.status, 'missing');
+  assert.equal(check(evaluateAll({ ...baseline, AI_USAGE_API_ORIGIN: enabled.AI_USAGE_API_ORIGIN }),
+    'AI_USAGE_API_AUTH_PUBLIC_KEY')?.status, 'missing');
+  invalid(evaluateWeb({ ...enabled, AI_USAGE_API_ALLOW_REMOTE: 'false' }),
+    'AI_USAGE_API_ALLOW_REMOTE', 'remote_opt_in_required');
+});
+
 test('empty configuration fails with named missing settings and no local fallbacks', () => {
   const report = evaluateWeb({});
   assert.equal(report.ready, false);

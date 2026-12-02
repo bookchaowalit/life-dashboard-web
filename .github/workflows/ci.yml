@@ -19,6 +19,7 @@ jobs:
     uses: bookchaowalit/platform-ci-workflows/.github/workflows/ci-node.yml@87dc5e1c7e0416886a6371d5a101bb2ccba38edd # v1.1.1
     with:
       node-version: "22"
+      test-command: npm test && node --test scripts/staging-preflight.test.mjs scripts/staging-smoke.test.mjs
       build-command: npm run build
 
   security:
