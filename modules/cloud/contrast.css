@@ -1,2 +1,5 @@
 /* Keep secondary text readable on the paper and blue surfaces of the Cloud module. */
 div.m-cloud { --faint: #536158; }
+.m-cloud .inventory-error { background: #fff5f3; color: var(--danger); border-color: #e1b9b2; }
+.m-cloud .inventory-error strong { color: inherit; }
+.m-cloud .inventory-error .quiet-button { align-self: flex-start; min-height: 44px; }
