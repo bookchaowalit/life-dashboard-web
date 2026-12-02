@@ -25,13 +25,29 @@ jobs:
   security:
     uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@493a7f5c322219e61245cf17f1fa34de2c35a22b # v1.6.6
 
+  accessibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci
+      - run: npm ci --prefix e2e
+      - run: npm --prefix e2e exec -- playwright install --with-deps chromium
+      - run: npm run test:a11y
+
   autopilot-pr-status:
     # Autopilot runs this workflow on its own PR branches with workflow_dispatch (a PR opened with
     # GITHUB_TOKEN starts no workflow). Such a run is not attached to the PR, so report the overall
     # result as a commit status on the head commit, which the PR's checks list does show.
     name: CI (autopilot PR)
     if: always() && github.event_name == 'workflow_dispatch'
-    needs: [web, security]
+    needs: [web, security, accessibility]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

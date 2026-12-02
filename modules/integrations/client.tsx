@@ -55,7 +55,7 @@ export default function IntegrationsClient() {
   const sections = data ? [...new Set(data.apps.map(app => app.section))] : [];
 
   return <main className="integrations-shell">
-    <header className="masthead"><a className="identity" href="/" aria-label="Solo Empire หน้าหลัก"><span className="seal">SE</span><span>Solo Empire <strong>แอปและ API</strong></span></a><span className="mode">อ่านอย่างเดียว · แก้ที่ {data?.source.path || 'infra/api/external_app_registry.ts'}</span></header>
+    <header className="masthead"><a className="identity" href="/"><span className="seal" aria-hidden="true">SE</span><span>Solo Empire <strong>แอปและ API</strong></span></a><span className="mode">อ่านอย่างเดียว · แก้ที่ {data?.source.path || 'infra/api/external_app_registry.ts'}</span></header>
 
     <section className="intro"><div><h1>แอปภายนอกที่เชื่อมแล้ว<br /><span>และที่วางแผนไว้</span></h1><p>รายการ API ทั้งหมดในทะเบียน แยกตามสถานะการเชื่อมต่อ พร้อมลิงก์เอกสาร API ทางการและคู่มือใน repository</p></div>
       <section className="metrics" aria-label="สรุปแอป">

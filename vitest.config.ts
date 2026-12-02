@@ -5,6 +5,6 @@ import { configDefaults, defineConfig } from 'vitest/config';
 // Route handlers import through the `@/` alias from tsconfig.json.
 export default defineConfig({
   resolve: { alias: { '@': fileURLToPath(new URL('./', import.meta.url)) } },
-  // Standalone staging utilities use node:test and have their own Node runner.
-  test: { exclude: [...configDefaults.exclude, 'scripts/*.test.mjs'] },
+  // Staging utilities and browser checks have their own runners.
+  test: { exclude: [...configDefaults.exclude, 'scripts/*.test.mjs', 'e2e/**'] },
 });

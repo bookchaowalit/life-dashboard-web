@@ -130,7 +130,7 @@ ready ใช้ผลตรวจการตั้งค่า identity แล�
 
 1. คัดลอก client และ `lib/api.ts` ไปที่ `modules/<module>/` แล้วเปลี่ยน path เป็น `/api/<module>/v1/...`
 2. `npm run scope-css -- <module> <globals.css เดิม> modules/<module>/module.css`
-3. สร้าง `app/<module>/page.tsx` ครอบด้วย `<div className="m-<module>">`
+3. สร้าง `app/<module>/page.tsx` ครอบด้วย `<div className="m-<module>">` และกำหนดชื่อหน้าด้วย `metadata.title`
 4. ลงทะเบียน backend ใน `lib/backends.ts` และเมนูใน `lib/modules.ts`
 
 ## ตรวจสอบ
@@ -143,3 +143,11 @@ npm run build
 ```
 
 `npm run lint` ใช้ Biome ตรวจโค้ดด้วยกฎสำหรับ React และ Next.js ข้อผิดพลาดทำให้ CI ล้มเหลว ส่วนคำเตือนจะแสดงในผลตรวจ
+
+ชุดทดสอบการเข้าถึงเปิดแอปบน loopback ด้วยบัญชี demo แล้วใช้ Chromium ตรวจคีย์บอร์ด ชื่อหน้า ชื่อลิงก์ และคอนทราสต์
+
+```bash
+npm ci --prefix e2e
+npm --prefix e2e exec -- playwright install chromium
+npm run test:a11y
+```

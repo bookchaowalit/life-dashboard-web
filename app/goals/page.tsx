@@ -5,6 +5,8 @@ import View from '@/modules/goals/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'เป้าหมาย' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadGoals(process.env);

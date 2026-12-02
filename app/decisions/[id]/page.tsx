@@ -7,6 +7,8 @@ import { DecisionDetailView } from '@/modules/decisions/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'รายละเอียดการตัดสินใจ' };
+
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   await requirePageOwner();
   const { id } = await params;

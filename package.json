@@ -11,6 +11,7 @@
     "lint": "biome lint --config-path=./biome.json .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:a11y": "npm --prefix e2e test",
     "scope-css": "node scripts/scope-css.mjs"
   },
   "dependencies": {

@@ -7,7 +7,7 @@ import { readConfig } from '@/lib/browser-analytics';
 import './globals.css';
 
 export const metadata: Metadata = {
-  title: 'Solo Empire',
+  title: { default: 'Solo Empire', template: '%s · Solo Empire' },
   description: 'หน้าเว็บเดียวของ Solo Empire: วันนี้ งานผลิต คลังความรู้ คลาวด์',
   appleWebApp: { capable: true, title: 'Solo Empire', statusBarStyle: 'black' },
   icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
@@ -19,8 +19,9 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
   return (
     <html lang="th">
       <body>
+        <a className="shell-skip-link" href="#main-content">ข้ามไปยังเนื้อหาหลัก</a>
         <ShellNav />
-        {children}
+        <div id="main-content" tabIndex={-1}>{children}</div>
         {/* Consent banner and page views; absent (and posthog-js never loaded) unless analytics is configured. */}
         {readConfig() && <AnalyticsProvider />}
       </body>
