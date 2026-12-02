@@ -138,3 +138,16 @@ npm run typecheck
 npm test
 npm run build
 ```
+
+### ตรวจ release candidate ในเครื่อง
+
+ติดตั้ง Chromium ตามเวอร์ชัน Playwright ใน lockfile และเตรียม Python ที่ติดตั้งแพ็กเกจ `service_auth` รวมถึง `openssl` สำหรับสร้างใบรับรองทดสอบ
+
+```bash
+npx playwright install chromium
+SERVICE_AUTH_PYTHON=/path/to/auth-test-venv/bin/python npm run --silent check:release -- --json
+```
+
+คำสั่งตรวจ typecheck, Vitest, สคริปต์ Node, Python auth parity, production build และ Chromium ในสำเนาชั่วคราวของ checkout เบราว์เซอร์ตรวจการปฏิเสธผู้ใช้ที่ยังไม่เข้าสู่ระบบ การเข้าสู่ระบบผ่าน OIDC จำลอง การอ่าน Accounts ผ่าน BFF ด้วย service JWT และการออกจากระบบ บริการทดสอบฟังบน loopback และใช้ข้อมูลจำลอง
+
+ผล JSON แสดงสถานะของทุก phase สำหรับ Core quality gate ส่วน hosted OIDC, การตรวจหลัง deploy และ UAT ใช้หลักฐานแยกตามสภาพแวดล้อม
