@@ -17,38 +17,47 @@ let queue: Array<() => void> = [];
 
 const same = (a?: unknown[], b?: unknown[]) => !!a && !!b && a.length === b.length && a.every((value, i) => Object.is(value, b[i]));
 
+const useState = (initial: unknown) => {
+  const at = index++;
+  if (!(at in slots)) {
+    const box = { value: typeof initial === 'function' ? (initial as () => unknown)() : initial };
+    const set = (next: unknown) => {
+      const value = typeof next === 'function' ? (next as (v: unknown) => unknown)(box.value) : next;
+      if (!Object.is(value, box.value)) { box.value = value; dirty = true; }
+    };
+    slots[at] = { box, set } satisfies StateSlot;
+  }
+  const { box, set } = slots[at] as StateSlot;
+  return [box.value, set];
+};
+const useRef = (initial: unknown) => {
+  const at = index++;
+  if (!(at in slots)) slots[at] = { current: initial };
+  return slots[at];
+};
+const useEffect = (run: () => Cleanup, deps?: unknown[]) => {
+  const at = index++;
+  const previous = slots[at] as EffectSlot | undefined;
+  if (previous && same(previous.deps, deps)) return;
+  const entry: EffectSlot = previous ?? {};
+  slots[at] = entry;
+  queue.push(() => {
+    if (typeof entry.cleanup === 'function') entry.cleanup();
+    entry.cleanup = run();
+  });
+  entry.deps = deps;
+};
+const useMemo = (make: () => unknown, deps?: unknown[]) => {
+  const at = index++;
+  const previous = slots[at] as { value: unknown; deps?: unknown[] } | undefined;
+  if (previous && same(previous.deps, deps)) return previous.value;
+  const value = make();
+  slots[at] = { value, deps };
+  return value;
+};
+const useCallback = (fn: unknown, deps?: unknown[]) => useMemo(() => fn, deps);
+
 export function hooksModule(actual: typeof import('react')): typeof import('react') {
-  const useState = (initial: unknown) => {
-    const at = index++;
-    if (!(at in slots)) {
-      const box = { value: typeof initial === 'function' ? (initial as () => unknown)() : initial };
-      const set = (next: unknown) => {
-        const value = typeof next === 'function' ? (next as (v: unknown) => unknown)(box.value) : next;
-        if (!Object.is(value, box.value)) { box.value = value; dirty = true; }
-      };
-      slots[at] = { box, set } satisfies StateSlot;
-    }
-    const { box, set } = slots[at] as StateSlot;
-    return [box.value, set];
-  };
-  const useRef = (initial: unknown) => {
-    const at = index++;
-    if (!(at in slots)) slots[at] = { current: initial };
-    return slots[at];
-  };
-  const useEffect = (run: () => Cleanup, deps?: unknown[]) => {
-    const at = index++;
-    const previous = slots[at] as EffectSlot | undefined;
-    if (previous && same(previous.deps, deps)) return;
-    const entry: EffectSlot = previous || (slots[at] = {});
-    queue.push(() => {
-      if (typeof entry.cleanup === 'function') entry.cleanup();
-      entry.cleanup = run();
-    });
-    entry.deps = deps;
-  };
-  const useMemo = (make: () => unknown) => { index++; return make(); };
-  const useCallback = (fn: unknown) => { index++; return fn; };
   return { ...actual, useState, useRef, useEffect, useMemo, useCallback } as unknown as typeof import('react');
 }
 
@@ -61,7 +70,7 @@ export async function renderClient(View: ComponentType): Promise<string> {
     index = 0;
     html = renderToStaticMarkup(<View />);
     const pending = queue; queue = [];
-    pending.forEach((run) => run());
+    for (const run of pending) run();
     await settle();
     if (!pending.length && !dirty) break;
     dirty = false;

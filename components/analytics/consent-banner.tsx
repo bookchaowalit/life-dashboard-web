@@ -16,7 +16,7 @@ export function panelState(enabled: boolean, consent: Consent, reopened: boolean
 
 export function ConsentBanner({ onAccept, onDecline }: { onAccept: () => void; onDecline: () => void }) {
   return (
-    <section className="shell-consent" role="region" aria-label="Analytics consent" aria-labelledby="shell-consent-title">
+    <section className="shell-consent" aria-labelledby="shell-consent-title">
       <p id="shell-consent-title" className="shell-consent-title">สถิติการใช้งาน (Analytics)</p>
       <p className="shell-consent-text">
         ให้แดชบอร์ดนับว่าใช้หน้าไหนและกดบันทึกนิสัยหรือเปลี่ยนสถานะงานกี่ครั้งได้ไหม? ข้อมูลจะส่งไป PostHog (เซิร์ฟเวอร์ EU)

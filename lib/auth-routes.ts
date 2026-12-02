@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { authorizeOwner, authReadiness, cookieOptions, finishLogin, SESSION_COOKIE, startLogin, TRANSACTION_COOKIE } from './auth';
-import { guardRequest, requestOrigin } from './request-guard';
+import { guardRequest } from './request-guard';
 
 function failure(status: number, code: string, message: string) {
   return NextResponse.json({ error: { code, message } }, { status, headers: { 'Cache-Control': 'no-store' } });
@@ -15,7 +15,7 @@ function redirect(path: string | URL, origin: string) {
 export async function login(request: NextRequest) {
   const guard = guardRequest(request, process.env);
   if (!guard.ok) return failure(guard.status, guard.code, guard.message);
-  const origin = requestOrigin(request, process.env)!;
+  const { origin } = guard;
   if (!authReadiness(process.env).ready) return redirect('/login?error=configuration', origin);
   try {
     const { url, transaction } = await startLogin(origin, process.env);
@@ -29,7 +29,7 @@ export async function login(request: NextRequest) {
 export async function callback(request: NextRequest) {
   const guard = guardRequest(request, process.env);
   if (!guard.ok) return failure(guard.status, guard.code, guard.message);
-  const origin = requestOrigin(request, process.env)!;
+  const { origin } = guard;
   let response: NextResponse;
   try {
     const callbackUrl = new URL(`/api/auth/callback${request.nextUrl.search}`, origin);
@@ -47,7 +47,7 @@ export async function callback(request: NextRequest) {
 export async function logout(request: NextRequest) {
   const guard = guardRequest(request, process.env, 3600, false);
   if (!guard.ok) return failure(guard.status, guard.code, guard.message);
-  const response = redirect('/login', requestOrigin(request, process.env)!);
+  const response = redirect('/login', guard.origin);
   response.cookies.set(SESSION_COOKIE, '', { ...cookieOptions, maxAge: 0 });
   response.cookies.set(TRANSACTION_COOKIE, '', { ...cookieOptions, maxAge: 0 });
   return response;

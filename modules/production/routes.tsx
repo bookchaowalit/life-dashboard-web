@@ -1,5 +1,7 @@
 'use client';
 
+import { rowsWithKeys } from '@/lib/row-keys';
+
 import { useEffect, useMemo, useState } from 'react';
 
 import {
@@ -30,10 +32,10 @@ function RouteCard({ route }: { route: Route }) {
         {badges.map((badge) => <span key={badge.text} className={`pill ${badge.pill}`}>{badge.text}</span>)}
       </div>
       <ol className="list">
-        {route.steps.map((step, index) => {
+        {rowsWithKeys(route.steps, step => [step.converter, step.from, step.to]).map(({ row: step, key }) => {
           const state = stepState(step);
           return (
-            <li key={`${step.converter}-${index}`} className="row">
+            <li key={key} className="row">
               <span className="name">{step.from} → {step.to}</span>
               <span className={`pill ${state.pill}`}>{state.label}</span>
               <span className="meta">
@@ -112,7 +114,7 @@ export default function ConversionRoutes() {
         {routes && routes.length === 0 && (
           <div className="panel"><p className="empty">ไม่มีเส้นทาง — อาจยังไม่มีตัวแปลง หรือโดเมนปลายทางจำกัดไว้ที่การจำลอง</p></div>
         )}
-        {routes?.map((route, index) => <RouteCard key={`${route.from}-${route.to}-${index}`} route={route} />)}
+        {routes && rowsWithKeys(routes, route => [route.from, route.to, route.steps.map(step => [step.converter, step.from, step.to])]).map(({ row: route, key }) => <RouteCard key={key} route={route} />)}
       </section>
       <aside>
         <div className="panel">

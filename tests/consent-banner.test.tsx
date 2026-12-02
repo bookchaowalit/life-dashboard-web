@@ -11,7 +11,7 @@ type Props = { onClick?: () => void; children?: unknown; className?: string };
 
 function clickables(node: unknown, found: ReactElement<Props>[] = []): ReactElement<Props>[] {
   if (!node || typeof node !== 'object') return found;
-  if (Array.isArray(node)) { node.forEach((child) => clickables(child, found)); return found; }
+  if (Array.isArray(node)) { for (const child of node) clickables(child, found); return found; }
   const element = node as ReactElement<Props>;
   if (element.props?.onClick) found.push(element);
   clickables(element.props?.children, found);
@@ -31,9 +31,8 @@ describe('consent banner', () => {
 
   it('labelled region; Decline and Allow side by side with the same size and the same visual style', () => {
     const html = renderToStaticMarkup(<ConsentBanner onAccept={() => {}} onDecline={() => {}} />);
-    expect(html).toMatch(/<section[^>]*role="region"/);
-    expect(html).toMatch(/aria-label="Analytics consent"/);
-    expect(html).toMatch(/aria-labelledby="shell-consent-title"/);
+    expect(html).toMatch(/<section[^>]*aria-labelledby="shell-consent-title"/);
+    expect(html).toContain('id="shell-consent-title"');
     const buttons = [...html.matchAll(/<button([^>]*)>([^<]+)<\/button>/g)].map((m) => ({ attrs: m[1], label: m[2] }));
     expect(buttons.map((b) => b.label)).toEqual(['ไม่อนุญาต (Decline)', 'อนุญาต (Allow)']);
     expect(new Set(buttons.map((b) => b.attrs)).size).toBe(1);
@@ -47,14 +46,14 @@ describe('consent banner', () => {
   it('buttons call back with the choice', () => {
     const calls: string[] = [];
     const element = ConsentBanner({ onAccept: () => calls.push('granted'), onDecline: () => calls.push('denied') });
-    clickables(element).forEach((node) => node.props.onClick!());
+    for (const node of clickables(element)) node.props.onClick?.();
     expect(calls).toEqual(['denied', 'granted']);
   });
 
   it('the "Analytics choices" control reopens the banner', () => {
     let opened = 0;
     const element = ConsentChoicesLink({ onOpen: () => { opened += 1; } });
-    clickables(element).forEach((node) => node.props.onClick!());
+    for (const node of clickables(element)) node.props.onClick?.();
     expect(opened).toBe(1);
     const html = renderToStaticMarkup(element);
     expect(html).toContain('Analytics choices');
