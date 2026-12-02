@@ -5,6 +5,8 @@ import View from '@/modules/habits/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'นิสัย' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadHabits(process.env);

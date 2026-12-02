@@ -71,7 +71,7 @@ export default function SaasClient() {
   const maxCategory = topCategories[0]?.count || 1;
 
   return <main className="saas-shell">
-    <header className="masthead"><a className="identity" href="/" aria-label="Solo Empire หน้าหลัก"><span className="seal">SE</span><span>Solo Empire <strong>SaaS ฟรี</strong></span></a><span className="mode">snapshot {data?.source.snapshot_date || '—'} · แก้ที่ {data?.source.path || 'systems/cloud-platform/'}</span></header>
+    <header className="masthead"><a className="identity" href="/"><span className="seal" aria-hidden="true">SE</span><span>Solo Empire <strong>SaaS ฟรี</strong></span></a><span className="mode">snapshot {data?.source.snapshot_date || '—'} · แก้ที่ {data?.source.path || 'systems/cloud-platform/'}</span></header>
 
     <section className="intro"><div><h1>บริการฟรีที่เลือกใช้ได้<br /><span>ก่อนจ่ายเงินจริง</span></h1><p>แคตตาล็อก free tier แยกตามหมวด เงื่อนไขบัตรเครดิต และการใช้เชิงพาณิชย์ ตัวเลขเป็น snapshot ควรตรวจโควตาปัจจุบันก่อนเปิดใช้</p></div>
       <section className="metrics" aria-label="สรุปแคตตาล็อก">

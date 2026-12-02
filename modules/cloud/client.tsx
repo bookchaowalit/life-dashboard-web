@@ -82,7 +82,7 @@ export default function CloudClient() {
   return (
     <main className="cloud-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Cloud home"><span className="brand-mark">SE</span><span><strong>Cloud / PaaS</strong><small>independent extraction pilot</small></span></a>
+        <a className="brand" href="/"><span className="brand-mark" aria-hidden="true">SE</span><span><strong>Cloud / PaaS</strong><small>independent extraction pilot</small></span></a>
         <div className="topbar-actions">
           <label className="token-field" htmlFor="cloud-token"><span>token (memory only)</span><input id="cloud-token" type="password" value={token} onChange={(event) => setToken(event.target.value)} placeholder="optional" autoComplete="off" /></label>
           <label className="live-toggle" htmlFor="cloud-live"><input id="cloud-live" type="checkbox" checked={live} onChange={(event) => setLive(event.target.checked)} /><span>live read</span></label>

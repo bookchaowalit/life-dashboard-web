@@ -5,6 +5,8 @@ import View from '@/modules/finance/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'การเงิน' };
+
 export default async function Page() {
   await requirePageOwner();
   // Every section loads on its own: one finance cell that is down blanks only its section.

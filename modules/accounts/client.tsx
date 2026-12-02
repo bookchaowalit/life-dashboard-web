@@ -72,7 +72,7 @@ export default function AccountsClient() {
   const summary = data?.summary;
 
   return <main className="accounts-shell">
-    <header className="masthead"><a className="identity" href="/" aria-label="Solo Empire หน้าหลัก"><span className="seal">SE</span><span>Solo Empire <strong>บัญชี</strong></span></a><span className="mode">อ่านอย่างเดียว · แก้ที่ {data?.source.path || 'accounts/ACCOUNT-MATRIX.yaml'}</span></header>
+    <header className="masthead"><a className="identity" href="/"><span className="seal" aria-hidden="true">SE</span><span>Solo Empire <strong>บัญชี</strong></span></a><span className="mode">อ่านอย่างเดียว · แก้ที่ {data?.source.path || 'accounts/ACCOUNT-MATRIX.yaml'}</span></header>
 
     <section className="intro"><div><h1>บัญชีทุกแพลตฟอร์ม<br /><span>ในภาพเดียว</span></h1><p>ตัวตน แบรนด์ และบันทึกเดิม แยกตามสถานะ เพื่อดูว่าอะไรใช้งานจริง อะไรยังรอยืนยัน</p></div>
       <section className="metrics" aria-label="สรุปบัญชี">

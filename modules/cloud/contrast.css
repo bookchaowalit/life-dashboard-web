@@ -1,0 +1,2 @@
+/* Keep secondary text readable on the paper and blue surfaces of the Cloud module. */
+div.m-cloud { --faint: #536158; }
