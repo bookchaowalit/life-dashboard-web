@@ -52,3 +52,25 @@ for (const [path, brandName] of [
     expect(violations).toEqual([]);
   });
 }
+
+test('Cloud keeps summary tiles in place when inventory loading fails', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 812 });
+  let failRequests;
+  const responsePending = new Promise((resolve) => { failRequests = resolve; });
+  await page.route('**/api/cloud/v1/**', async (route) => {
+    await responsePending;
+    await route.fulfill({ status: 503, json: { error: { code: 'unavailable', message: 'Cloud API ยังไม่พร้อม' } } });
+  });
+  await page.goto('/cloud');
+  const summary = page.getByRole('region', { name: 'สรุป cloud' });
+  let initialTop;
+  try {
+    await expect(page.getByRole('status')).toContainText('กำลังอ่าน bounded inventory');
+    initialTop = await summary.evaluate((node) => node.getBoundingClientRect().top + window.scrollY);
+  } finally {
+    failRequests();
+  }
+  await expect(page.getByRole('main').getByRole('alert')).toContainText('Cloud API เชื่อมต่อไม่สำเร็จ');
+  await expect(page.getByRole('button', { name: 'ลองอีกครั้ง' })).toBeEnabled();
+  expect(await summary.evaluate((node) => node.getBoundingClientRect().top + window.scrollY)).toBe(initialTop);
+});
