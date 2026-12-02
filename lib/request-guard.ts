@@ -1,7 +1,7 @@
 type Env = Record<string, string | undefined>;
 const LOOPBACK_HOSTS = ['127.0.0.1', 'localhost', '[::1]'];
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
-export type GuardResult = { ok: true } | { ok: false; status: 403 | 415; code: string; message: string };
+export type GuardResult = { ok: true; origin: string } | { ok: false; status: 403 | 415; code: string; message: string };
 export interface GuardedRequest { method: string; headers: Headers; url?: string }
 
 export function isLoopbackHostname(hostname: string): boolean {
@@ -57,7 +57,7 @@ export function sameOrigin(origin: string | null, fetchSite: string | null, host
 export function guardRequest(request: GuardedRequest, env: Env, defaultPort = 3600, requireJson = true): GuardResult {
   const origin = requestOrigin(request, env, defaultPort);
   if (!origin) return { ok: false, status: 403, code: 'host_not_allowed', message: 'โดเมนนี้ไม่ได้รับอนุญาตให้เปิด Solo Web' };
-  if (SAFE_METHODS.has(request.method.toUpperCase())) return { ok: true };
+  if (SAFE_METHODS.has(request.method.toUpperCase())) return { ok: true, origin };
   const sentOrigin = request.headers.get('origin');
   // Hosted mutations always require the literal Origin; local demo retains browser compatibility.
   const same = sentOrigin === origin || (sentOrigin === null && localDemo(request, env) && request.headers.get('sec-fetch-site') === 'same-origin');
@@ -65,5 +65,5 @@ export function guardRequest(request: GuardedRequest, env: Env, defaultPort = 36
   if (requireJson && (request.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase() !== 'application/json') {
     return { ok: false, status: 415, code: 'unsupported_media_type', message: 'ต้องส่งข้อมูลเป็น application/json' };
   }
-  return { ok: true };
+  return { ok: true, origin };
 }

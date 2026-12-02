@@ -136,7 +136,10 @@ ready ใช้ผลตรวจการตั้งค่า identity แล�
 ## ตรวจสอบ
 
 ```bash
+npm run lint
 npm run typecheck
 npm test
 npm run build
 ```
+
+`npm run lint` ใช้ Biome ตรวจโค้ดด้วยกฎสำหรับ React และ Next.js ข้อผิดพลาดทำให้ CI ล้มเหลว ส่วนคำเตือนจะแสดงในผลตรวจ

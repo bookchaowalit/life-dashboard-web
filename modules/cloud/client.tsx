@@ -53,7 +53,7 @@ export default function CloudClient() {
   const [error, setError] = useState<string | null>(null);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
 
-  const load = useCallback(async (liveMode: boolean, suppliedToken = token) => {
+  const load = useCallback(async (liveMode: boolean, suppliedToken: string) => {
     setLoading(true);
     setError(null);
     try {
@@ -70,9 +70,9 @@ export default function CloudClient() {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, []);
 
-  useEffect(() => { void load(false, ''); }, []);
+  useEffect(() => { void load(false, ''); }, [load]);
 
   const providers = useMemo(() => inventory?.providers || usage?.inventory?.providers || [], [inventory, usage]);
   const summary = usage?.summary;
@@ -86,7 +86,7 @@ export default function CloudClient() {
         <div className="topbar-actions">
           <label className="token-field" htmlFor="cloud-token"><span>token (memory only)</span><input id="cloud-token" type="password" value={token} onChange={(event) => setToken(event.target.value)} placeholder="optional" autoComplete="off" /></label>
           <label className="live-toggle" htmlFor="cloud-live"><input id="cloud-live" type="checkbox" checked={live} onChange={(event) => setLive(event.target.checked)} /><span>live read</span></label>
-          <button className="quiet-button" type="button" onClick={() => void load(live)} disabled={loading}>{loading ? 'กำลังอ่าน…' : 'รีเฟรช'}</button>
+          <button className="quiet-button" type="button" onClick={() => void load(live, token)} disabled={loading}>{loading ? 'กำลังอ่าน…' : 'รีเฟรช'}</button>
         </div>
       </header>
 
@@ -95,7 +95,7 @@ export default function CloudClient() {
         <aside className="boundary-card"><span className="eyebrow">BOUNDARY</span><strong>Frontend 3400<br />↕ contract cloud.v1<br />Backend 3440</strong><p>browser ไม่อ่าน SQLite หรือ credential โดยตรง</p></aside>
       </section>
 
-      {error && <div className="error-banner" role="alert"><strong>Cloud API เชื่อมต่อไม่สำเร็จ</strong><span>{error}</span><button type="button" onClick={() => void load(live)}>ลองอีกครั้ง</button></div>}
+      {error && <div className="error-banner" role="alert"><strong>Cloud API เชื่อมต่อไม่สำเร็จ</strong><span>{error}</span><button type="button" onClick={() => void load(live, token)}>ลองอีกครั้ง</button></div>}
 
       <section className="metric-strip" aria-label="สรุป cloud">
         <div><span>resources</span><strong>{number(summary?.resource_count ?? usageSummary?.resource_count ?? inventory?.summary.resources)}</strong><small>รายการที่รู้จาก inventory</small></div>

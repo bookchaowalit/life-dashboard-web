@@ -89,15 +89,18 @@ export async function authorizeOwner(request: GuardedRequest, cookie: string | u
 // Cache only configured metadata in a warm instance, never user/provider tokens.
 const configurations = new Map<string, Promise<oidc.Configuration>>();
 async function configuration(env: Env) {
-  if (!authReadiness(env).ready) throw new Error('auth_not_configured');
+  const issuerUrl = issuer(env);
+  const clientId = env.SOLO_WEB_OIDC_CLIENT_ID;
+  const clientSecret = env.SOLO_WEB_OIDC_CLIENT_SECRET;
+  if (!issuerUrl || !clientId || !clientSecret || !authReadiness(env).ready) throw new Error('auth_not_configured');
   const key = JSON.stringify([env.SOLO_WEB_OIDC_ISSUER, env.SOLO_WEB_OIDC_CLIENT_ID, env.SOLO_WEB_OIDC_CLIENT_SECRET]);
-  if (!configurations.has(key)) {
-    const pending = oidc.discovery(issuer(env)!, env.SOLO_WEB_OIDC_CLIENT_ID!, env.SOLO_WEB_OIDC_CLIENT_SECRET!, undefined,
-      { timeout: 10, execute: [oidc.enableNonRepudiationChecks] });
-    configurations.set(key, pending);
-    pending.catch(() => configurations.delete(key));
-  }
-  return configurations.get(key)!;
+  const cached = configurations.get(key);
+  if (cached) return cached;
+  const pending = oidc.discovery(issuerUrl, clientId, clientSecret, undefined,
+    { timeout: 10, execute: [oidc.enableNonRepudiationChecks] });
+  configurations.set(key, pending);
+  pending.catch(() => configurations.delete(key));
+  return pending;
 }
 
 export async function startLogin(origin: string, env: Env) {

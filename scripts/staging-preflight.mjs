@@ -21,6 +21,7 @@ const WEB_PRIVATE_FIELDS = [
   'SOLO_WEB_OIDC_CLIENT_SECRET', 'SOLO_WEB_SESSION_KEY',
   'SOLO_WEB_SERVICE_PRIVATE_KEY', 'SOLO_WEB_OWNER_SUBJECTS',
 ];
+// biome-ignore lint/suspicious/noControlCharactersInRegex: Reject control characters in deployment settings.
 const CONTROL = /[\u0000-\u001f\u007f]/;
 // JS trim and Python strip treat NEL/BOM differently; never normalize these subjects.
 const SUBJECT_CONTROL = /[\u007f-\u009f\ufeff]/;

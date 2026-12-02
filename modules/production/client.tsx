@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useEffect, useId, useRef, useState } from 'react';
 
 import {
   api,
@@ -31,7 +31,13 @@ import {
 import { translateFlowError } from './api';
 import ConversionRoutes from './routes';
 
-type Tab = 'library' | 'projects' | 'flows' | 'routes';
+const CONSOLE_TABS = [
+  { id: 'library', label: 'คลังไฟล์' },
+  { id: 'projects', label: 'โปรเจกต์' },
+  { id: 'flows', label: 'Flow' },
+  { id: 'routes', label: 'เส้นทางแปลงไฟล์' },
+] as const;
+type Tab = typeof CONSOLE_TABS[number]['id'];
 
 const message = (cause: unknown) => (cause instanceof HubError ? cause.message : 'เกิดข้อผิดพลาดที่ไม่คาดคิด');
 
@@ -68,6 +74,7 @@ function Lineage({ node, onOpen }: { node: LineageNode; onOpen: (id: string) => 
 }
 
 function SendForm({ artifact, option, onDone }: { artifact: ArtifactRecord; option: SendOption; onDone: (id: string) => void }) {
+  const formId = useId();
   const [params, setParams] = useState<Record<string, string>>({});
   const [extra, setExtra] = useState('');
   const [candidates, setCandidates] = useState<ArtifactRow[]>([]);
@@ -159,14 +166,14 @@ function SendForm({ artifact, option, onDone }: { artifact: ArtifactRecord; opti
         </label>
       ))}
       {Object.entries(optionalParams).map(([key, info]) => (
-        <label key={key} title={info.description}>
+        <label key={key} htmlFor={`${formId}-${encodeURIComponent(key)}`} title={info.description}>
           {key}{info.description && <span className="muted"> — {info.description}</span>}
           {info.choices.length > 0 ? (
-            <select value={params[key] ?? info.default} onChange={(event) => setParam(key, event.target.value)}>
+            <select id={`${formId}-${encodeURIComponent(key)}`} value={params[key] ?? info.default} onChange={(event) => setParam(key, event.target.value)}>
               {info.choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
             </select>
           ) : (
-            <input value={params[key] ?? ''} placeholder={info.default || undefined}
+            <input id={`${formId}-${encodeURIComponent(key)}`} value={params[key] ?? ''} placeholder={info.default || undefined}
               onChange={(event) => setParam(key, event.target.value)} />
           )}
         </label>
@@ -223,15 +230,15 @@ function ArtifactDetail({ id, onOpen }: { id: string; onOpen: (id: string) => vo
         <dt>รหัสไฟล์</dt><dd><code>{record.artifact_id}</code></dd>
       </dl>
       {isPreviewable(record.media_type) && record.media_type.startsWith('image/') && (
-        // eslint-disable-next-line @next/next/no-img-element
+        // biome-ignore lint/performance/noImgElement: The browser requests the private asset directly with its owner session.
         <img className="preview" src={api.contentUrl(record.artifact_id)} alt={`ตัวอย่าง ${record.filename}`} />
       )}
       <div className="actions">
         <a href={api.contentUrl(record.artifact_id)} download={record.filename}>ดาวน์โหลดไฟล์</a>
       </div>
       <h3 style={{ marginTop: 14 }}>ที่มาของไฟล์</h3>
-      {lineage && (lineage.inputs?.length ?? 0) > 0
-        ? <ul className="tree">{lineage.inputs!.map((node) => <Lineage key={node.artifact_id} node={node} onOpen={onOpen} />)}</ul>
+      {lineage?.inputs?.length
+        ? <ul className="tree">{lineage.inputs.map((node) => <Lineage key={node.artifact_id} node={node} onOpen={onOpen} />)}</ul>
         : <p className="muted">ไม่มีไฟล์ต้นทางที่ลงทะเบียนไว้</p>}
       {record.used_by.length > 0 && (
         <>
@@ -461,6 +468,7 @@ function Projects({ initial = null }: { initial?: string | null }) {
 const RESUMABLE = new Set(['pending', 'waiting_approval', 'failed']);
 
 function TemplateStart({ onStarted }: { onStarted: (flowId: string, jobId: string) => void }) {
+  const formId = useId();
   const [templates, setTemplates] = useState<FlowTemplateInfo[] | null>(null);
   const [selectedId, setSelectedId] = useState('');
   const [project, setProject] = useState('');
@@ -545,14 +553,14 @@ function TemplateStart({ onStarted }: { onStarted: (flowId: string, jobId: strin
             </label>
           ))}
           {Object.entries(template.params).map(([key, info]) => (
-            <label key={key} title={info.description}>
+            <label key={key} htmlFor={`${formId}-${encodeURIComponent(key)}`} title={info.description}>
               {key}{info.required && ' *'}{info.description && <span className="muted"> — {info.description}</span>}
               {info.choices.length > 0 ? (
-                <select value={params[key] ?? info.default} onChange={(event) => setParams({ ...params, [key]: event.target.value })}>
+                <select id={`${formId}-${encodeURIComponent(key)}`} value={params[key] ?? info.default} onChange={(event) => setParams({ ...params, [key]: event.target.value })}>
                   {info.choices.map((choice) => <option key={choice} value={choice}>{choice}</option>)}
                 </select>
               ) : (
-                <input value={params[key] ?? ''} placeholder={info.default || undefined}
+                <input id={`${formId}-${encodeURIComponent(key)}`} value={params[key] ?? ''} placeholder={info.default || undefined}
                   onChange={(event) => setParams({ ...params, [key]: event.target.value })} />
               )}
             </label>
@@ -771,6 +779,8 @@ function Flows({ onOpenProject }: { onOpenProject: (id: string) => void }) {
 
 export default function ConsoleClient() {
   const [tab, setTab] = useState<Tab>('library');
+  const [focusedTab, setFocusedTab] = useState<Tab>('library');
+  const tabsId = useId();
   const [projectFocus, setProjectFocus] = useState<string | null>(null);
   const [health, setHealth] = useState<'checking' | 'ok' | 'down'>('checking');
   const [registry, setRegistry] = useState<Registry | null>(null);
@@ -779,6 +789,32 @@ export default function ConsoleClient() {
     api.health().then(() => setHealth('ok')).catch(() => setHealth('down'));
     api.registry().then(setRegistry).catch(() => setRegistry(null));
   }, []);
+
+  function activateTab(next: Tab) {
+    setTab(next);
+    setFocusedTab(next);
+  }
+
+  function moveTabFocus(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const count = CONSOLE_TABS.length;
+    const positions: Record<string, number> = {
+      ArrowLeft: (index + count - 1) % count,
+      ArrowRight: (index + 1) % count,
+      Home: 0,
+      End: count - 1,
+    };
+    const target = CONSOLE_TABS[positions[event.key]];
+    if (!target) return;
+    event.preventDefault();
+    document.getElementById(`${tabsId}-tab-${target.id}`)?.focus();
+  }
+
+  const panels = {
+    library: <Library registry={registry} />,
+    projects: <Projects key={projectFocus ?? ''} initial={projectFocus} />,
+    routes: <ConversionRoutes />,
+    flows: <Flows onOpenProject={(id) => { setProjectFocus(id); activateTab('projects'); }} />,
+  };
 
   return (
     <main className="shell">
@@ -796,21 +832,24 @@ export default function ConsoleClient() {
           ติดต่อ Production Hub ไม่ได้ — เปิดด้วย <code>python -m production_hub.api</code> ในโฟลเดอร์ services/production-hub ของ book-production-platform แล้วรีเฟรช
         </p>
       )}
-      <nav className="tabs" role="tablist" aria-label="ส่วนของ Console">
-        <button type="button" role="tab" aria-selected={tab === 'library'} onClick={() => setTab('library')}>คลังไฟล์</button>
-        <button type="button" role="tab" aria-selected={tab === 'projects'} onClick={() => setTab('projects')}>โปรเจกต์</button>
-        <button type="button" role="tab" aria-selected={tab === 'flows'} onClick={() => setTab('flows')}>Flow</button>
-        <button type="button" role="tab" aria-selected={tab === 'routes'} onClick={() => setTab('routes')}>เส้นทางแปลงไฟล์</button>
-      </nav>
-      {tab === 'library' && <Library registry={registry} />}
-      {tab === 'projects' && <Projects key={projectFocus ?? ''} initial={projectFocus} />}
-      {tab === 'routes' && <ConversionRoutes />}
-      {tab === 'flows' && (
-        <Flows onOpenProject={(id) => {
-          setProjectFocus(id);
-          setTab('projects');
-        }} />
-      )}
+      <div className="tabs" role="tablist" aria-label="ส่วนของ Console"
+        onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setFocusedTab(tab); }}>
+        {CONSOLE_TABS.map(({ id, label }, index) => (
+          <button
+            id={`${tabsId}-tab-${id}`} key={id} type="button" role="tab"
+            aria-selected={tab === id} aria-controls={`${tabsId}-panel-${id}`}
+            tabIndex={focusedTab === id ? 0 : -1}
+            onFocus={() => setFocusedTab(id)} onClick={() => activateTab(id)}
+            onKeyDown={(event) => moveTabFocus(event, index)}
+          >{label}</button>
+        ))}
+      </div>
+      {CONSOLE_TABS.map(({ id }) => (
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: ARIA tabs include a tab stop for panels whose first content is a heading.
+        <div key={id} id={`${tabsId}-panel-${id}`} role="tabpanel" aria-labelledby={`${tabsId}-tab-${id}`} hidden={tab !== id} tabIndex={0}>
+          {tab === id && panels[id]}
+        </div>
+      ))}
     </main>
   );
 }
