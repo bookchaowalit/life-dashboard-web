@@ -23,11 +23,66 @@ function healthyFetch(url, options) {
 }
 
 test('checks all four APIs and unauthenticated BFF reads without sending credentials', async () => {
-  const result = await checkStaging(environment, { fetch: healthyFetch });
+  const result = await checkStaging({ ...environment, AI_USAGE_API_ALLOW_REMOTE: 'false' }, { fetch: healthyFetch });
   assert.equal(result.status, 'passed');
   assert.equal(result.checks.length, 13);
   assert.equal(result.authenticated_journey, 'not_checked');
   assert.equal(result.production_readiness, 'not_checked');
+});
+
+const usageEnvironment = { ...environment, AI_USAGE_API_ORIGIN: 'https://usage.staging.test' };
+const readyWebWithUsage = () => Response.json({
+  status: 'ready',
+  optionalServices: [{ name: 'ai-usage', status: 'configured' }],
+});
+
+test('checks AI Usage readiness and both anonymous boundaries when it is configured', async () => {
+  const called = [];
+  const result = await checkStaging(usageEnvironment, {
+    fetch: async (url, options) => {
+      called.push(url);
+      assert.equal(options.credentials, 'omit');
+      assert.equal(options.headers.Authorization, undefined);
+      return url.endsWith('/api/health') ? readyWebWithUsage() : healthyFetch(url, options);
+    },
+  });
+  assert.equal(result.status, 'passed');
+  assert.equal(result.checks.length, 16);
+  assert.deepEqual(called.filter((url) => url.includes('usage')).sort(), [
+    'https://usage.staging.test/api/v1/ai-usage',
+    'https://usage.staging.test/ready',
+    'https://web.staging.test/api/ai-usage/v1/ai-usage',
+  ]);
+});
+
+test('fails optional AI Usage smoke when deployed web omits or disables its configuration', async () => {
+  for (const body of [
+    { status: 'ready' },
+    { status: 'ready', optionalServices: [{ name: 'ai-usage', status: 'unavailable' }] },
+  ]) {
+    const result = await checkStaging(usageEnvironment, {
+      fetch: async (url, options) => url.endsWith('/api/health') ? Response.json(body) : healthyFetch(url, options),
+    });
+    assert.equal(result.status, 'failed');
+    assert.ok(result.checks.some((check) => check.name === 'web.readiness' && check.code === 'invalid_readiness_response'));
+  }
+});
+
+test('fails configured AI Usage on a backend or BFF read that exposes data anonymously', async () => {
+  for (const exposed of [
+    'https://usage.staging.test/api/v1/ai-usage',
+    'https://web.staging.test/api/ai-usage/v1/ai-usage',
+  ]) {
+    const result = await checkStaging(usageEnvironment, {
+      fetch: async (url, options) => {
+        if (url === exposed) return Response.json({ marker: 'private-usage-marker' });
+        return url.endsWith('/api/health') ? readyWebWithUsage() : healthyFetch(url, options);
+      },
+    });
+    assert.equal(result.status, 'failed');
+    assert.ok(result.checks.some((check) => check.name.startsWith('ai-usage.anonymous_') && check.code === 'unexpected_status'));
+    assert.ok(!JSON.stringify(result).includes('private-usage-marker'));
+  }
 });
 
 test('never calls the network for missing or unsafe origins', async () => {

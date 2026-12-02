@@ -20,6 +20,7 @@ jobs:
     with:
       node-version: "22"
       lint-command: npm run lint
+      test-command: npm test && node --test scripts/staging-preflight.test.mjs scripts/staging-smoke.test.mjs
       build-command: npm run build
 
   security:

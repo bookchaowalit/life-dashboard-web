@@ -92,6 +92,18 @@ npm run dev
 ใน hosted mode ตั้ง `AI_USAGE_API_ORIGIN` เป็น HTTPS และ `AI_USAGE_API_ALLOW_REMOTE=true`
 พร้อม service-auth issuer, owner allowlist และ public key ฝั่ง backend ตามรูปแบบเดียวกับ metadata APIs
 
+เมื่อ staging เปิด AI Usage ให้รัน preflight จาก environment ของ staging เพื่อตรวจ origin,
+issuer, owner allowlist และ signing key จากนั้นรัน smoke กับ origin ของ API โดยตรง
+
+```bash
+node scripts/staging-preflight.mjs --all --json
+node scripts/staging-smoke.mjs --json
+```
+
+Smoke ตรวจว่า Owner Web รายงาน AI Usage เป็น `configured`, API ตอบ `/ready` ได้
+และทั้ง API กับ BFF ปฏิเสธการอ่านแบบ anonymous ผลนี้ครอบคลุม readiness และการปฏิเสธ
+anonymous request การอ่านหลังล็อกอินและความสดของ quota ต้องตรวจแยก
+
 หน้าเว็บอ่านใหม่ทุก 60 วินาทีเมื่อ visible; ข้อมูลเก่าหรือผิดพลาดระบุชัดเจน และรอบที่เลยเวลารีเซ็ต
 ไม่ถือเป็นโควตาปัจจุบัน ปุ่มแจ้งเตือนขอ browser permission เมื่อผู้ใช้กดเท่านั้น ไม่มี service worker
 หรือการส่งข้อความภายนอก จึงต้องเปิดหน้านี้ไว้ การแจ้งเตือนใช้เฉพาะ snapshot สดและบันทึกเฉพาะ

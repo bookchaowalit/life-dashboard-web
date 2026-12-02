@@ -7,6 +7,7 @@ const SERVICES = [
   ['saas', 'SAAS_CATALOG_API_ORIGIN', 'saas'],
   ['knowledge', 'KNOWLEDGE_API_ORIGIN', 'knowledge'],
 ];
+const AI_USAGE = ['ai-usage', 'AI_USAGE_API_ORIGIN', 'ai-usage'];
 const MAX_READINESS_BYTES = 8192;
 
 function origin(value) {
@@ -21,7 +22,7 @@ function origin(value) {
   } catch { return null; }
 }
 
-async function readyBody(response, api) {
+async function readyBody(response, options) {
   if (!response.body) return false;
   const reader = response.body.getReader();
   const chunks = [];
@@ -35,7 +36,10 @@ async function readyBody(response, api) {
       chunks.push(part.value);
     }
     const body = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-    return body?.status === 'ready' && (!api || (body.source === 'available' && body.auth === 'ready'));
+    if (body?.status !== 'ready') return false;
+    if (options.readiness === 'api') return body.source === 'available' && body.auth === 'ready';
+    return !options.requireAiUsage || (Array.isArray(body.optionalServices) &&
+      body.optionalServices.some((service) => service?.name === 'ai-usage' && service.status === 'configured'));
   } catch { return false; }
   finally { try { await reader.cancel(); } catch { /* Never expose provider error text. */ } }
 }
@@ -52,7 +56,7 @@ async function probe(name, base, path, expected, options = {}) {
     let valid = expected.includes(status);
     let code = valid ? undefined : 'unexpected_status';
     if (valid && options.readiness) {
-      valid = await readyBody(response, options.readiness === 'api');
+      valid = await readyBody(response, options);
       if (!valid) code = 'invalid_readiness_response';
     } else {
       // An unexpected anonymous 200 may contain private data. Discard it unread.
@@ -75,9 +79,11 @@ export async function serviceChecks(name, configuredOrigin, route, options = {})
 /** Public readiness and denied anonymous reads only; no login, tokens, writes or data download. */
 export async function checkStaging(env, options = {}) {
   const web = origin(env.SOLO_WEB_PUBLIC_ORIGIN);
+  const requireAiUsage = Boolean(env.AI_USAGE_API_ORIGIN) || env.AI_USAGE_API_ALLOW_REMOTE === 'true';
+  const services = requireAiUsage ? [...SERVICES, AI_USAGE] : SERVICES;
   const results = await Promise.all([
-    probe('web.readiness', web, '/api/health', [200], { ...options, readiness: 'web' }),
-    ...SERVICES.map(async ([name, setting, route]) => [
+    probe('web.readiness', web, '/api/health', [200], { ...options, readiness: 'web', requireAiUsage }),
+    ...services.map(async ([name, setting, route]) => [
       ...await serviceChecks(name, env[setting], route, options),
       await probe(`${name}.anonymous_bff_read`, web, `/api/${name}/v1/${route}`, [401, 403], options),
     ]),
