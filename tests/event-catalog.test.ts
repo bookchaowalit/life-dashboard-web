@@ -98,16 +98,22 @@ describe('dashboard spec', () => {
 });
 
 describe('outcome review file', () => {
-  it('OR-301, pending with a due date, decisions table with at least one row, not a template', () => {
+  it('OR-301, pending or decided with a due date, decisions table with at least one row, not a template', () => {
     const review = read('docs/measurement/OUTCOME-REVIEW-001.md');
     const front = review.slice(0, review.indexOf('\n---', 3));
     expect(front).not.toMatch(/status:\s*template/);
     expect(review).toMatch(/\| Review ID \| OR-301 \|/);
-    // Still pending (backlog-sync acts only on "decided"); the due date is filled in at go-live.
-    expect(review).toMatch(/\| Status \| pending\b[^|]*\|/);
     expect(review).toMatch(/\| Due \| \d{4}-\d{2}-\d{2}\b/);
     expect(review).toContain('| # | Decision | Type | Owner | Due | Tracked in |');
-    // Row 1 is a placeholder before the review and a proposal while the owner decides.
-    expect(review).toMatch(/\| 1 \| \[[^\]]+\][^|]*\|/);
+    const status = /\| Status \| (pending|decided)\b[^|]*\|/.exec(review)?.[1];
+    expect(status).toBeDefined();
+    if (status === 'decided') {
+      // empire-backlog-sync reads a decided review: the front matter agrees and row 1 names its task key.
+      expect(front).toMatch(/status:\s*decided/);
+      expect(review).toMatch(/\| 1 \| [^|]+\|.*\| outcome-review\/OR-301#1 \|/);
+    } else {
+      // Row 1 is a placeholder before the review and a proposal while the owner decides.
+      expect(review).toMatch(/\| 1 \| \[[^\]]+\][^|]*\|/);
+    }
   });
 });
