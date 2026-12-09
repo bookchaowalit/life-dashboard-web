@@ -9,6 +9,9 @@
 | เป้าหมาย | `/goals` | `EMPIRE_GOALS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | นิสัย | `/habits` | `EMPIRE_HABITS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | การตัดสินใจ | `/decisions`, `/decisions/<id>` | `EMPIRE_DECISIONS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| โปรเจกต์ | `/projects` | `EMPIRE_PROJECTS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| รอบทำงาน | `/operating` | `EMPIRE_OPERATING_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| บทบาทและทักษะ | `/roles` | `EMPIRE_ROLES_SKILLS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | รายได้ | `/revenue` | `EMPIRE_CRM_LEDGER_API` + `EMPIRE_CRM_LEDGER_TOKEN` | ไม่มี |
 | งานผลิต | `/production` | `PRODUCTION_HUB_API_ORIGIN` | `http://127.0.0.1:3460` |
 | คลังความรู้ | `/knowledge` | `KNOWLEDGE_API_ORIGIN` | `http://127.0.0.1:3430` |
@@ -32,6 +35,9 @@
 | `EMPIRE_GOALS_API` | goals cell |
 | `EMPIRE_HABITS_API` | habits cell |
 | `EMPIRE_DECISIONS_API` | decisions cell |
+| `EMPIRE_PROJECTS_API` | projects cell (`/projects`) |
+| `EMPIRE_OPERATING_API` | operating cell (`/operating`) |
+| `EMPIRE_ROLES_SKILLS_API` | roles-skills cell (`/roles`) |
 | `EMPIRE_CELL_TOKEN` | automation token `solo-web` ตัวเดียวสำหรับทุก cell ข้างบน (audience ครบทุก cell; scope: read ทุก cell, `tasks.status:write`, `habits.habit:write`) |
 | `EMPIRE_CRM_LEDGER_API` | CRM ledger (income instance) |
 | `EMPIRE_CRM_LEDGER_TOKEN` | owner token ของ CRM ledger |

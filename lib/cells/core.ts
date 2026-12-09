@@ -36,6 +36,10 @@ export const CELLS = {
   'liabilities': { id: 'liabilities', label: 'Liabilities', urlEnv: 'EMPIRE_LIABILITIES_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
   'subscriptions': { id: 'subscriptions', label: 'Subscriptions', urlEnv: 'EMPIRE_SUBSCRIPTIONS_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
   'tax': { id: 'tax', label: 'Tax', urlEnv: 'EMPIRE_TAX_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
+  // Work pages: one cell each, read only (2026-12-10).
+  projects: { id: 'projects', label: 'Projects', urlEnv: 'EMPIRE_PROJECTS_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
+  operating: { id: 'operating', label: 'Operating rhythm', urlEnv: 'EMPIRE_OPERATING_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
+  'roles-skills': { id: 'roles-skills', label: 'Roles and skills', urlEnv: 'EMPIRE_ROLES_SKILLS_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
 } as const satisfies Record<string, CellSpec>;
 export type CellId = keyof typeof CELLS;
 
