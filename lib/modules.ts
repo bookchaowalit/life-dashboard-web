@@ -15,6 +15,7 @@ export const MODULES: ModuleLink[] = [
   { id: 'habits', label: 'นิสัย', description: 'สตรีค บันทึกสัปดาห์นี้ และบันทึกวันนี้', href: '/habits', migrated: true },
   { id: 'decisions', label: 'การตัดสินใจ', description: 'การตัดสินใจที่ยังเปิดอยู่และประวัติ (อ่านอย่างเดียว)', href: '/decisions', migrated: true },
   { id: 'revenue', label: 'รายได้', description: 'ยอดรายได้ต่อสกุลเงิน รายการล่าสุด และใบแจ้งหนี้ที่ค้าง (อ่านอย่างเดียว)', href: '/revenue', migrated: true },
+  { id: 'crm', label: 'ลูกค้า (CRM)', description: 'ดีลแต่ละขั้น งานติดตาม และลูกค้า (อ่านอย่างเดียว)', href: '/crm', migrated: true },
   { id: 'owner-cash', label: 'เงินสดเจ้าของ', description: 'เงินสดที่เจ้าของใช้ได้ต่อเดือน แยกตามสายรายได้ เทียบเป้า 100,000 บาท (อ่านอย่างเดียว)', href: '/owner-cash', migrated: true },
   { id: 'finance', label: 'การเงิน', description: 'บัญชี รายการ งบ subscription หนี้ การลงทุน และภาษี (อ่านอย่างเดียว)', href: '/finance', migrated: true },
   { id: 'projects', label: 'โปรเจกต์', description: 'โปรเจกต์ที่เปิดอยู่ ความคืบหน้า และงานย่อยที่ติดขัด (อ่านอย่างเดียว)', href: '/projects', migrated: true },
@@ -27,7 +28,6 @@ export const MODULES: ModuleLink[] = [
   { id: 'accounts', label: 'บัญชี', description: 'บัญชีทุกแพลตฟอร์มและสถานะ (อ่านอย่างเดียว)', href: '/accounts', migrated: true },
   { id: 'integrations', label: 'แอปและ API', description: 'แอปภายนอกที่เชื่อมแล้วและที่วางแผนไว้ (อ่านอย่างเดียว)', href: '/integrations', migrated: true },
   { id: 'saas', label: 'SaaS ฟรี', description: 'แคตตาล็อกบริการ free tier และ starter stacks (อ่านอย่างเดียว)', href: '/saas', migrated: true },
-  { id: 'crm', label: 'CRM', description: 'ลูกค้าและกิจกรรม (ยังเปิดในแอปเดิม)', href: 'http://127.0.0.1:3200', migrated: false },
   { id: 'video', label: 'วิดีโอ', description: 'Video Studio (ยังเปิดในแอปเดิม)', href: 'http://127.0.0.1:3400', migrated: false },
 ];
 
