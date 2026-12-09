@@ -13,6 +13,7 @@
 | รอบทำงาน | `/operating` | `EMPIRE_OPERATING_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | บทบาทและทักษะ | `/roles` | `EMPIRE_ROLES_SKILLS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | รายได้ | `/revenue` | `EMPIRE_CRM_LEDGER_API` + `EMPIRE_CRM_LEDGER_TOKEN` | ไม่มี |
+| ลูกค้า (CRM) | `/crm` | `EMPIRE_CRM_LEDGER_API` + `EMPIRE_CRM_LEDGER_TOKEN` (ภาพรวม `GET /api/v1/crm`) | ไม่มี |
 | งานผลิต | `/production` | `PRODUCTION_HUB_API_ORIGIN` | `http://127.0.0.1:3460` |
 | คลังความรู้ | `/knowledge` | `KNOWLEDGE_API_ORIGIN` | `http://127.0.0.1:3430` |
 | คลาวด์ | `/cloud` | `CLOUD_API_ORIGIN` | `http://127.0.0.1:3440` |
@@ -20,7 +21,7 @@
 | บัญชี | `/accounts` | `ACCOUNTS_API_ORIGIN` | `http://127.0.0.1:3470` |
 | แอปและ API | `/integrations` | `INTEGRATIONS_API_ORIGIN` | `http://127.0.0.1:3480` |
 | SaaS ฟรี | `/saas` | `SAAS_CATALOG_API_ORIGIN` | `http://127.0.0.1:3490` |
-| CRM, วิดีโอ | ลิงก์ไปแอปเดิม | — | ย้ายในรอบถัดไป |
+| วิดีโอ | ลิงก์ไปแอปเดิม | — | ย้ายในรอบถัดไป |
 
 ## Owner modules ที่เรียก cell โดยตรง (server side)
 
