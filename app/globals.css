@@ -1,6 +1,9 @@
 /* Shell only; each module brings its own stylesheet scoped under .m-<module>. */
 * { box-sizing: border-box; }
-html, body { margin: 0; background: #f7f7f4; color: #1d211f; font-family: 'Noto Sans Thai', Tahoma, sans-serif; }
+html, body { margin: 0; background: #f7f7f4; color: #1d211f; font-family: 'Noto Sans Thai', Tahoma, sans-serif; line-height: 1.6; }
+.skip-link { position: absolute; left: 8px; top: -64px; z-index: 100; padding: 10px 16px; background: #c8f25b; color: #1d211f; border-radius: 6px; font-weight: 600; text-decoration: none; }
+.skip-link:focus { top: 8px; outline: 2px solid #1d211f; outline-offset: 2px; }
+#main:focus { outline: none; }
 .shell-nav { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 24px; padding: 0 24px; min-height: 52px; background: #1d211f; color: #fff; }
 .shell-nav ul { display: flex; flex-wrap: wrap; gap: 4px; margin: 0; padding: 0; list-style: none; }
 .shell-nav a { display: inline-flex; align-items: center; min-height: 32px; color: #e8ece9; text-decoration: none; padding: 6px 12px; border-radius: 6px; font-size: 14px; }

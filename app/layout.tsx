@@ -19,8 +19,9 @@ export default function Layout({ children }: Readonly<{ children: React.ReactNod
   return (
     <html lang="th">
       <body>
+        <a className="skip-link" href="#main">ข้ามไปยังเนื้อหา</a>
         <ShellNav />
-        {children}
+        <div id="main" tabIndex={-1}>{children}</div>
         {/* Consent banner and page views; absent (and posthog-js never loaded) unless analytics is configured. */}
         {readConfig() && <AnalyticsProvider />}
       </body>

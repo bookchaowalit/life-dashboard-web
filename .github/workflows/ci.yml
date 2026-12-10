@@ -24,13 +24,18 @@ jobs:
   security:
     uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@493a7f5c322219e61245cf17f1fa34de2c35a22b # v1.6.6
 
+  design-floor:
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/design-floor.yml@3c5e72882cb0f65269df2903d38c891004f2cdd9 # v1.6.11
+    with:
+      build-command: NEXT_TELEMETRY_DISABLED=1 npm run build
+
   autopilot-pr-status:
     # Autopilot runs this workflow on its own PR branches with workflow_dispatch (a PR opened with
     # GITHUB_TOKEN starts no workflow). Such a run is not attached to the PR, so report the overall
     # result as a commit status on the head commit, which the PR's checks list does show.
     name: CI (autopilot PR)
     if: always() && github.event_name == 'workflow_dispatch'
-    needs: [web, security]
+    needs: [web, security, design-floor]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
