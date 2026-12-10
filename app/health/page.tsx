@@ -5,6 +5,8 @@ import View from '@/modules/health/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'สุขภาพ' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadHealth(process.env);

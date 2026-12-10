@@ -5,6 +5,8 @@ import View from '@/modules/content/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'คอนเทนต์' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadContent(process.env);

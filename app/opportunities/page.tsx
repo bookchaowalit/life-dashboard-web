@@ -5,6 +5,8 @@ import View from '@/modules/opportunities/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'โอกาสธุรกิจ' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadOpportunities(process.env);

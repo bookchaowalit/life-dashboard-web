@@ -5,6 +5,8 @@ import View from '@/modules/projects/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'โปรเจกต์' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadProjects(process.env);

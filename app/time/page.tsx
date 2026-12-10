@@ -5,6 +5,8 @@ import View from '@/modules/time/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'เวลา' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadTime(process.env);

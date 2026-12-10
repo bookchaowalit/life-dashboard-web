@@ -5,6 +5,8 @@ import View from '@/modules/roles/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'บทบาทและทักษะ' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadRoles(process.env);

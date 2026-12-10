@@ -26,7 +26,7 @@ const OVERVIEW = {
 let seen = '';
 const fetchOk: FetchLike = (async (input: string | URL | Request, init?: RequestInit) => {
   seen = String(input);
-  expect((init?.headers as Record<string, string>).Authorization).toBe('Bearer tok-secret-123');
+  expect((init?.headers as Record<string, string> | undefined)?.Authorization).toBe('Bearer tok-secret-123');
   return Response.json(OVERVIEW);
 }) as FetchLike;
 
