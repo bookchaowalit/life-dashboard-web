@@ -40,6 +40,14 @@ export const CELLS = {
   projects: { id: 'projects', label: 'Projects', urlEnv: 'EMPIRE_PROJECTS_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
   operating: { id: 'operating', label: 'Operating rhythm', urlEnv: 'EMPIRE_OPERATING_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
   'roles-skills': { id: 'roles-skills', label: 'Roles and skills', urlEnv: 'EMPIRE_ROLES_SKILLS_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
+  // Life and sales pages: one cell each, read only (2026-12-10).
+  content: { id: 'content', label: 'Content', urlEnv: 'EMPIRE_CONTENT_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
+  time: { id: 'time', label: 'Time', urlEnv: 'EMPIRE_TIME_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
+  learning: { id: 'learning', label: 'Learning', urlEnv: 'EMPIRE_LEARNING_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
+  health: { id: 'health', label: 'Health', urlEnv: 'EMPIRE_HEALTH_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
+  diary: { id: 'diary', label: 'Diary', urlEnv: 'EMPIRE_DIARY_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
+  offers: { id: 'offers', label: 'Offers', urlEnv: 'EMPIRE_OFFERS_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
+  opportunities: { id: 'opportunities', label: 'Opportunities', urlEnv: 'EMPIRE_OPPORTUNITIES_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
 } as const satisfies Record<string, CellSpec>;
 export type CellId = keyof typeof CELLS;
 
