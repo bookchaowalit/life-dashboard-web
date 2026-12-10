@@ -12,6 +12,13 @@
 | โปรเจกต์ | `/projects` | `EMPIRE_PROJECTS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | รอบทำงาน | `/operating` | `EMPIRE_OPERATING_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | บทบาทและทักษะ | `/roles` | `EMPIRE_ROLES_SKILLS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| คอนเทนต์ | `/content` | `EMPIRE_CONTENT_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| ข้อเสนอขาย | `/offers` | `EMPIRE_OFFERS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| โอกาสธุรกิจ | `/opportunities` | `EMPIRE_OPPORTUNITIES_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| เวลา | `/time` | `EMPIRE_TIME_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| การเรียนรู้ | `/learning` | `EMPIRE_LEARNING_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| สุขภาพ | `/health` | `EMPIRE_HEALTH_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| บันทึก | `/diary` | `EMPIRE_DIARY_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | รายได้ | `/revenue` | `EMPIRE_CRM_LEDGER_API` + `EMPIRE_CRM_LEDGER_TOKEN` | ไม่มี |
 | ลูกค้า (CRM) | `/crm` | `EMPIRE_CRM_LEDGER_API` + `EMPIRE_CRM_LEDGER_TOKEN` (ภาพรวม `GET /api/v1/crm`) | ไม่มี |
 | งานผลิต | `/production` | `PRODUCTION_HUB_API_ORIGIN` | `http://127.0.0.1:3460` |
@@ -39,6 +46,13 @@
 | `EMPIRE_PROJECTS_API` | projects cell (`/projects`) |
 | `EMPIRE_OPERATING_API` | operating cell (`/operating`) |
 | `EMPIRE_ROLES_SKILLS_API` | roles-skills cell (`/roles`) |
+| `EMPIRE_CONTENT_API` | content cell (`/content`) |
+| `EMPIRE_TIME_API` | time cell (`/time`) |
+| `EMPIRE_LEARNING_API` | learning cell (`/learning`) |
+| `EMPIRE_HEALTH_API` | health cell (`/health`) |
+| `EMPIRE_DIARY_API` | diary cell (`/diary`) |
+| `EMPIRE_OFFERS_API` | offers cell (`/offers`) |
+| `EMPIRE_OPPORTUNITIES_API` | opportunities cell (`/opportunities`) |
 | `EMPIRE_CELL_TOKEN` | automation token `solo-web` ตัวเดียวสำหรับทุก cell ข้างบน (audience ครบทุก cell; scope: read ทุก cell, `tasks.status:write`, `habits.habit:write`) |
 | `EMPIRE_CRM_LEDGER_API` | CRM ledger (income instance) |
 | `EMPIRE_CRM_LEDGER_TOKEN` | owner token ของ CRM ledger |
