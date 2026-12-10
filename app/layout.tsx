@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { Noto_Sans_Thai } from 'next/font/google';
 
 import AnalyticsProvider from '@/components/analytics/analytics-provider';
 import ShellNav from '@/components/shell-nav';
@@ -13,11 +14,13 @@ export const metadata: Metadata = {
   icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
 };
 
+const notoThai = Noto_Sans_Thai({ subsets: ['thai', 'latin'], display: 'swap', variable: '--font-thai' });
+
 export const viewport: Viewport = { themeColor: '#1d211f' };
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="th">
+    <html lang="th" className={notoThai.variable}>
       <body>
         <a className="skip-link" href="#main">ข้ามไปยังเนื้อหา</a>
         <ShellNav />

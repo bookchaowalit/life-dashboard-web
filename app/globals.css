@@ -1,6 +1,6 @@
 /* Shell only; each module brings its own stylesheet scoped under .m-<module>. */
 * { box-sizing: border-box; }
-html, body { margin: 0; background: #f7f7f4; color: #1d211f; font-family: 'Noto Sans Thai', Tahoma, sans-serif; line-height: 1.6; }
+html, body { margin: 0; background: #f7f7f4; color: #1d211f; font-family: var(--font-thai), 'Noto Sans Thai', Tahoma, sans-serif; line-height: 1.6; }
 .skip-link { position: absolute; left: 8px; top: -64px; z-index: 100; padding: 10px 16px; background: #c8f25b; color: #1d211f; border-radius: 6px; font-weight: 600; text-decoration: none; }
 .skip-link:focus { top: 8px; outline: 2px solid #1d211f; outline-offset: 2px; }
 #main:focus { outline: none; }
