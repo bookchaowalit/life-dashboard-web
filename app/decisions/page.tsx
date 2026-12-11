@@ -5,6 +5,8 @@ import { DecisionList } from '@/modules/decisions/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'การตัดสินใจ' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadDecisions(process.env);

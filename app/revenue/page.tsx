@@ -5,6 +5,8 @@ import View from '@/modules/revenue/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'รายได้' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadRevenue(process.env);

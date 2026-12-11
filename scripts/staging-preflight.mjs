@@ -10,17 +10,20 @@
 import { createPrivateKey, createPublicKey } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
-// Matches the four owner-scoped services in lib/auth.ts and lib/backends.ts.
-const API_PREFIXES = Object.freeze({
+// Matches the required and optional owner-scoped services in lib/auth.ts and lib/backends.ts.
+const REQUIRED_API_PREFIXES = Object.freeze({
   'accounts-api': 'ACCOUNTS_API',
   'integrations-api': 'INTEGRATIONS_API',
   'saas-catalog-api': 'SAAS_CATALOG_API',
   'knowledge-api': 'KNOWLEDGE_API',
 });
+const AI_USAGE_API = 'ai-usage-api';
+const API_PREFIXES = Object.freeze({ ...REQUIRED_API_PREFIXES, [AI_USAGE_API]: 'AI_USAGE_API' });
 const WEB_PRIVATE_FIELDS = [
   'SOLO_WEB_OIDC_CLIENT_SECRET', 'SOLO_WEB_SESSION_KEY',
   'SOLO_WEB_SERVICE_PRIVATE_KEY', 'SOLO_WEB_OWNER_SUBJECTS',
 ];
+// biome-ignore lint/suspicious/noControlCharactersInRegex: Reject control characters in deployment settings.
 const CONTROL = /[\u0000-\u001f\u007f]/;
 // JS trim and Python strip treat NEL/BOM differently; never normalize these subjects.
 const SUBJECT_CONTROL = /[\u007f-\u009f\ufeff]/;
@@ -117,8 +120,12 @@ function rsaKey(value, privateKey = false) {
   } catch { return { code: 'key_invalid' }; }
 }
 
+function aiUsageWebConfigured(env) {
+  return Boolean(env.AI_USAGE_API_ORIGIN) || env.AI_USAGE_API_ALLOW_REMOTE === 'true';
+}
+
 /** Returns only setting names, statuses and safe codes; never configuration values. */
-export function evaluateWeb(env) {
+export function evaluateWeb(env, includeAiUsage = aiUsageWebConfigured(env)) {
   const checks = [
     setting('NODE_ENV', env.NODE_ENV, (value) => value === 'production' ? null : 'production_required'),
     setting('SOLO_WEB_PUBLIC_ORIGIN', env.SOLO_WEB_PUBLIC_ORIGIN, originCode),
@@ -133,7 +140,9 @@ export function evaluateWeb(env) {
     setting('SOLO_WEB_LOCAL_DEMO', env.SOLO_WEB_LOCAL_DEMO,
       (value) => value === 'false' ? null : 'local_demo_must_be_disabled', true),
   ];
-  for (const prefix of Object.values(API_PREFIXES)) {
+  const prefixes = Object.values(REQUIRED_API_PREFIXES);
+  if (includeAiUsage) prefixes.push(API_PREFIXES[AI_USAGE_API]);
+  for (const prefix of prefixes) {
     checks.push(setting(`${prefix}_ORIGIN`, env[`${prefix}_ORIGIN`], originCode),
       setting(`${prefix}_ALLOW_REMOTE`, env[`${prefix}_ALLOW_REMOTE`],
         (value) => value === 'true' ? null : 'remote_opt_in_required'));
@@ -156,7 +165,11 @@ export function evaluateApi(api, env) {
 }
 
 export function evaluateAll(env) {
-  const checks = [...evaluateWeb(env).checks, ...Object.keys(API_PREFIXES).flatMap((api) => evaluateApi(api, env).checks)];
+  const includeAiUsage = aiUsageWebConfigured(env) || Boolean(env.AI_USAGE_API_ENV) ||
+    Object.keys(env).some((name) => name.startsWith('AI_USAGE_API_AUTH_') && env[name]);
+  const apis = Object.keys(REQUIRED_API_PREFIXES);
+  if (includeAiUsage) apis.push(AI_USAGE_API);
+  const checks = [...evaluateWeb(env, includeAiUsage).checks, ...apis.flatMap((api) => evaluateApi(api, env).checks)];
   const ok = (name) => checks.find((entry) => entry.name === name)?.status === 'ok';
   const invalidate = (name, code) => {
     const entry = checks.find((item) => item.name === name);
@@ -166,7 +179,8 @@ export function evaluateAll(env) {
   const owners = ok('SOLO_WEB_OWNER_SUBJECTS') ? new Set(ownerSubjects(env.SOLO_WEB_OWNER_SUBJECTS)) : null;
   const privateKey = ok('SOLO_WEB_SERVICE_PRIVATE_KEY') ? rsaKey(env.SOLO_WEB_SERVICE_PRIVATE_KEY, true).key : null;
   const signingPublic = privateKey ? createPublicKey(privateKey).export({ format: 'der', type: 'spki' }) : null;
-  for (const prefix of Object.values(API_PREFIXES)) {
+  for (const api of apis) {
+    const prefix = API_PREFIXES[api];
     const issuer = `${prefix}_AUTH_ISSUER`;
     const subjects = `${prefix}_AUTH_SUBJECTS`;
     const publicKey = `${prefix}_AUTH_PUBLIC_KEY`;

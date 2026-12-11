@@ -5,6 +5,8 @@ import View from '@/modules/diary/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'บันทึก' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadDiary(process.env);

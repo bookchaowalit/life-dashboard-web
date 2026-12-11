@@ -1,5 +1,7 @@
 import { authReadiness } from '@/lib/auth';
 
+export const metadata = { title: 'เข้าสู่ระบบ' };
+
 const ERRORS: Record<string, string> = {
   configuration: 'ยังตั้งค่าการเข้าสู่ระบบไม่ครบ กรุณาติดต่อผู้ดูแล',
   unavailable: 'ติดต่อบริการยืนยันตัวตนไม่ได้ กรุณาลองใหม่ภายหลัง',

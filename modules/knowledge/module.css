@@ -78,7 +78,7 @@
 .m-knowledge .path-block { display: flex; flex-direction: column; gap: 8px; }
 .m-knowledge .path-block label, .m-knowledge .path-block [role=status] { font-size: 12px; color: var(--muted); }
 .m-knowledge .path-block textarea { width: 100%; font-family: monospace; font-size: 12px; resize: vertical; }
-.m-knowledge .tags { display: flex; flex-wrap: wrap; gap: 7px; margin: 20px 0 25px; }
+.m-knowledge .tags { display: flex; flex-wrap: wrap; gap: 7px; min-inline-size: 0; margin: 20px 0 25px; padding: 0; border: 0; }
 .m-knowledge .tags button { min-height: 34px; padding: 4px 8px; font-size: 12px; background: transparent; color: var(--accent); border-color: var(--line); overflow-wrap: anywhere; }
 .m-knowledge .tags button:hover { background: var(--panel); }
 .m-knowledge .relation-heading { font-size: 16px; }

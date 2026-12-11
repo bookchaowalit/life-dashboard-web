@@ -5,6 +5,8 @@ import View from '@/modules/offers/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'ข้อเสนอขาย' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadOffers(process.env);

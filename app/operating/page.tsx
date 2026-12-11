@@ -5,6 +5,8 @@ import View from '@/modules/operating/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'รอบทำงาน' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadOperating(process.env);

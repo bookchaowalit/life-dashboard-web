@@ -5,6 +5,8 @@ import View from '@/modules/owner-cash/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'เงินสดเจ้าของ' };
+
 export default async function Page({ searchParams }: { searchParams: Promise<{ month?: string }> }) {
   await requirePageOwner();
   const { month } = await searchParams;

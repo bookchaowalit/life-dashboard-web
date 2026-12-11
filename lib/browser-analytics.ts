@@ -94,7 +94,7 @@ export function sanitizePath(url: string): string {
 }
 
 export function sanitizeProps(event: string, props: Record<string, unknown> = {}): EventProps | null {
-  const allowed: Record<string, readonly string[]> | null = Object.prototype.hasOwnProperty.call(BROWSER_EVENTS, event)
+  const allowed: Record<string, readonly string[]> | null = Object.hasOwn(BROWSER_EVENTS, event)
     ? BROWSER_EVENTS[event as BrowserEvent]
     : null;
   if (!allowed) return null;
@@ -186,7 +186,7 @@ export function createAnalytics({
         if (wasGranted && adapter) void adapter.then((a) => a?.optOut());
         mark(false);
       }
-      listeners.forEach((listener) => listener(value));
+      for (const listener of listeners) listener(value);
     },
     subscribe(listener: (value: Consent) => void) {
       listeners.add(listener);

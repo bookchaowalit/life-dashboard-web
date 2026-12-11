@@ -19,11 +19,14 @@ export default function HabitsViewComponent({ data }: { data: HabitsView }) {
                 <span>สูงสุด {habit.best_streak}</span>
                 {habit.category && <span>{habit.category}</span>}
               </span>
-              <span className="cells-week" aria-label="บันทึกสัปดาห์นี้">
+              <ol className="cells-week" aria-label="บันทึกสัปดาห์นี้">
                 {week.map((d, i) => (
-                  <span key={d.date} className={`${d.completed ? 'on' : ''} ${d.date === data.today ? 'today' : ''}`} title={d.date}>{DAY[i]}</span>
+                  <li key={d.date} className={`cells-week-day ${d.completed ? 'on' : ''} ${d.date === data.today ? 'today' : ''}`} aria-current={d.date === data.today ? 'date' : undefined} title={d.date}>
+                    <span aria-hidden="true">{DAY[i]}</span>
+                    <span className="cells-day-status">{d.date} {d.completed ? 'ทำแล้ว' : 'ยังไม่ได้ทำ'}</span>
+                  </li>
                 ))}
-              </span>
+              </ol>
             </div>
             <div className="cells-row-actions">
               <ActionButton

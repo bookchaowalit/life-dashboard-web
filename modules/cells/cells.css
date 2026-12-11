@@ -30,10 +30,11 @@
 .m-cells .cells-progress { display: inline-block; width: 220px; max-width: 60%; height: 8px; background: #e6e7df; border-radius: 4px; overflow: hidden; vertical-align: middle; }
 .m-cells .cells-progress > span { display: block; height: 100%; background: #1d211f; }
 .m-cells .cells-progress-line { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
-.m-cells .cells-week { display: flex; gap: 4px; margin-top: 4px; }
-.m-cells .cells-week span { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid #d3d4cb; border-radius: 4px; font-size: 11px; color: #6e6e67; }
-.m-cells .cells-week span.on { background: #1d211f; color: #fff; border-color: #1d211f; }
-.m-cells .cells-week span.today { outline: 2px solid #c8f25b; outline-offset: 1px; }
+.m-cells .cells-week { display: flex; gap: 4px; margin: 4px 0 0; padding: 0; list-style: none; }
+.m-cells .cells-week-day { width: 26px; height: 26px; display: grid; place-items: center; border: 1px solid #d3d4cb; border-radius: 4px; font-size: 11px; color: #6e6e67; }
+.m-cells .cells-week-day.on { background: #1d211f; color: #fff; border-color: #1d211f; }
+.m-cells .cells-week-day.today { outline: 2px solid #c8f25b; outline-offset: 1px; }
+.m-cells .cells-day-status { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .m-cells .cells-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 28px; }
 .m-cells .cells-total { padding: 16px; border: 1px solid #d3d4cb; border-radius: 8px; background: #fff; }
 .m-cells .cells-total span { display: block; color: #6e6e67; font-size: 12px; margin-bottom: 6px; }

@@ -5,6 +5,8 @@ import View from '@/modules/learning/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'การเรียนรู้' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadLearning(process.env);

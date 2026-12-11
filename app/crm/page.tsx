@@ -5,6 +5,8 @@ import View from '@/modules/crm/view';
 
 export const dynamic = 'force-dynamic';
 
+export const metadata = { title: 'ลูกค้า (CRM)' };
+
 export default async function Page() {
   await requirePageOwner();
   const result = await loadCrm(process.env);

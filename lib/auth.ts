@@ -89,15 +89,18 @@ export async function authorizeOwner(request: GuardedRequest, cookie: string | u
 // Cache only configured metadata in a warm instance, never user/provider tokens.
 const configurations = new Map<string, Promise<oidc.Configuration>>();
 async function configuration(env: Env) {
-  if (!authReadiness(env).ready) throw new Error('auth_not_configured');
+  const issuerUrl = issuer(env);
+  const clientId = env.SOLO_WEB_OIDC_CLIENT_ID;
+  const clientSecret = env.SOLO_WEB_OIDC_CLIENT_SECRET;
+  if (!issuerUrl || !clientId || !clientSecret || !authReadiness(env).ready) throw new Error('auth_not_configured');
   const key = JSON.stringify([env.SOLO_WEB_OIDC_ISSUER, env.SOLO_WEB_OIDC_CLIENT_ID, env.SOLO_WEB_OIDC_CLIENT_SECRET]);
-  if (!configurations.has(key)) {
-    const pending = oidc.discovery(issuer(env)!, env.SOLO_WEB_OIDC_CLIENT_ID!, env.SOLO_WEB_OIDC_CLIENT_SECRET!, undefined,
-      { timeout: 10, execute: [oidc.enableNonRepudiationChecks] });
-    configurations.set(key, pending);
-    pending.catch(() => configurations.delete(key));
-  }
-  return configurations.get(key)!;
+  const cached = configurations.get(key);
+  if (cached) return cached;
+  const pending = oidc.discovery(issuerUrl, clientId, clientSecret, undefined,
+    { timeout: 10, execute: [oidc.enableNonRepudiationChecks] });
+  configurations.set(key, pending);
+  pending.catch(() => configurations.delete(key));
+  return pending;
 }
 
 export async function startLogin(origin: string, env: Env) {
@@ -127,12 +130,14 @@ export async function finishLogin(callback: URL, transaction: string | undefined
   return createOwnerSession(claims.sub, claims.exp, origin, env);
 }
 
-const SERVICES: Record<string, { audience: string; scope: string }> = {
-  accounts: { audience: 'accounts-api', scope: 'accounts:read' },
-  integrations: { audience: 'integrations-api', scope: 'integrations:read' },
-  saas: { audience: 'saas-catalog-api', scope: 'saas:read' },
-  knowledge: { audience: 'knowledge-api', scope: 'knowledge:read' },
-  'ai-usage': { audience: 'ai-usage-api', scope: 'ai-usage:read' },
+type SignedService = { audience: string; scope: string; readiness: 'required' | 'optional' };
+
+export const SIGNED_SERVICES: Readonly<Record<string, SignedService>> = {
+  accounts: { audience: 'accounts-api', scope: 'accounts:read', readiness: 'required' },
+  integrations: { audience: 'integrations-api', scope: 'integrations:read', readiness: 'required' },
+  saas: { audience: 'saas-catalog-api', scope: 'saas:read', readiness: 'required' },
+  knowledge: { audience: 'knowledge-api', scope: 'knowledge:read', readiness: 'required' },
+  'ai-usage': { audience: 'ai-usage-api', scope: 'ai-usage:read', readiness: 'optional' },
 };
 
 /** Share the exact signing-key requirements between readiness and request signing. */
@@ -146,7 +151,7 @@ export async function serviceSigningKey(env: Env): Promise<CryptoKey | null> {
 }
 
 export async function serviceAuthorization(service: string, session: OwnerSession, env: Env): Promise<string | null> {
-  const contract = SERVICES[service];
+  const contract = SIGNED_SERVICES[service];
   const origin = httpsOrigin(env.SOLO_WEB_PUBLIC_ORIGIN);
   if (!contract || !origin || !env.SOLO_WEB_SERVICE_PRIVATE_KEY || session.tenant_id !== 'owner' || !subjects(env).includes(session.sub)) return null;
   const now = Math.floor(Date.now() / 1000);

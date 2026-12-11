@@ -46,10 +46,12 @@ const flush = () => new Promise((resolve) => setImmediate(resolve));
 // Lets a test pass names the code does not allow, to prove they are dropped.
 const anyEvent = (name: string) => name as never;
 
+function MockXMLHttpRequest() { network.push(['xhr']); }
+
 beforeEach(() => {
   network = [];
   vi.stubGlobal('fetch', async (...args: unknown[]) => { network.push(['fetch', ...args]); return new Response('{}'); });
-  vi.stubGlobal('XMLHttpRequest', function XMLHttpRequest() { network.push(['xhr']); });
+  vi.stubGlobal('XMLHttpRequest', MockXMLHttpRequest);
   vi.stubGlobal('navigator', { sendBeacon: (...args: unknown[]) => { network.push(['beacon', ...args]); return true; } });
 });
 

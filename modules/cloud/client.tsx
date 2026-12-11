@@ -53,7 +53,7 @@ export default function CloudClient() {
   const [error, setError] = useState<string | null>(null);
   const [checkedAt, setCheckedAt] = useState<string | null>(null);
 
-  const load = useCallback(async (liveMode: boolean, suppliedToken = token) => {
+  const load = useCallback(async (liveMode: boolean, suppliedToken: string) => {
     setLoading(true);
     setError(null);
     try {
@@ -70,9 +70,9 @@ export default function CloudClient() {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, []);
 
-  useEffect(() => { void load(false, ''); }, []);
+  useEffect(() => { void load(false, ''); }, [load]);
 
   const providers = useMemo(() => inventory?.providers || usage?.inventory?.providers || [], [inventory, usage]);
   const summary = usage?.summary;
@@ -82,11 +82,11 @@ export default function CloudClient() {
   return (
     <main className="cloud-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Cloud home"><span className="brand-mark">SE</span><span><strong>Cloud / PaaS</strong><small>independent extraction pilot</small></span></a>
+        <a className="brand" href="/"><span className="brand-mark" aria-hidden="true">SE</span><span><strong>Cloud / PaaS</strong><small>independent extraction pilot</small></span></a>
         <div className="topbar-actions">
           <label className="token-field" htmlFor="cloud-token"><span>token (memory only)</span><input id="cloud-token" type="password" value={token} onChange={(event) => setToken(event.target.value)} placeholder="optional" autoComplete="off" /></label>
           <label className="live-toggle" htmlFor="cloud-live"><input id="cloud-live" type="checkbox" checked={live} onChange={(event) => setLive(event.target.checked)} /><span>live read</span></label>
-          <button className="quiet-button" type="button" onClick={() => void load(live)} disabled={loading}>{loading ? 'กำลังอ่าน…' : 'รีเฟรช'}</button>
+          <button className="quiet-button" type="button" onClick={() => void load(live, token)} disabled={loading} aria-busy={loading}>รีเฟรช</button>
         </div>
       </header>
 
@@ -94,8 +94,6 @@ export default function CloudClient() {
         <div><p className="eyebrow">CLOUD CONTROL SURFACE / {usage?.mode || 'OFFLINE'}</p><h1>เห็น cloud<br /><em>ก่อนตัดสินใจ</em></h1><p className="hero-copy">inventory และ usage ที่ bounded จาก provider adapters เดิม พร้อม action policy และเส้นแบ่งชัดเจนระหว่าง read-only กับคำสั่งที่ต้องผ่าน owner approval</p></div>
         <aside className="boundary-card"><span className="eyebrow">BOUNDARY</span><strong>Frontend 3400<br />↕ contract cloud.v1<br />Backend 3440</strong><p>browser ไม่อ่าน SQLite หรือ credential โดยตรง</p></aside>
       </section>
-
-      {error && <div className="error-banner" role="alert"><strong>Cloud API เชื่อมต่อไม่สำเร็จ</strong><span>{error}</span><button type="button" onClick={() => void load(live)}>ลองอีกครั้ง</button></div>}
 
       <section className="metric-strip" aria-label="สรุป cloud">
         <div><span>resources</span><strong>{number(summary?.resource_count ?? usageSummary?.resource_count ?? inventory?.summary.resources)}</strong><small>รายการที่รู้จาก inventory</small></div>
@@ -109,7 +107,12 @@ export default function CloudClient() {
         <div className="inventory-column">
           <div className="section-heading"><div><p className="eyebrow">INVENTORY / {providers.length}</p><h2>provider ที่กำลังเห็น</h2></div><p>{live ? 'live read เปิดอยู่ · provider API อาจช้าหรือคืนข้อมูลบางส่วน' : 'offline/credential-only เป็นค่าเริ่มต้น · ไม่เรียก provider write'}</p></div>
           {loading && <div className="empty-state" role="status">กำลังอ่าน bounded inventory…</div>}
-          {!loading && providers.length === 0 && <div className="empty-state"><strong>ยังไม่มี provider inventory</strong><span>ตรวจ backend ที่ port 3440 และ credential state ของแต่ละ provider</span></div>}
+          {error && <div className="empty-state inventory-error" role="alert">
+            <strong>Cloud API เชื่อมต่อไม่สำเร็จ</strong>
+            <span>{error}</span>
+            <button type="button" className="quiet-button" onClick={() => void load(live, token)}>ลองอีกครั้ง</button>
+          </div>}
+          {!loading && !error && providers.length === 0 && <div className="empty-state"><strong>ยังไม่มี provider inventory</strong><span>ตรวจ backend ที่ port 3440 และ credential state ของแต่ละ provider</span></div>}
           {!loading && providers.map((provider) => <ProviderCard key={provider.id} provider={provider} />)}
         </div>
 

@@ -76,6 +76,7 @@ export default function AiUsageClient() {
   const [notificationSupport, setNotificationSupport] = useState<boolean | null>(null);
   const [notificationNote, setNotificationNote] = useState('');
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Manual refresh restarts polling and cancels its previous request.
   useEffect(() => {
     let disposed = false;
     let pending: AbortController | null = null;

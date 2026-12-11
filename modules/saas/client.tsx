@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { rowsWithKeys } from '@/lib/row-keys';
 import { ApiError, getOverview, pageSize } from './api';
 import type { Filters, Overview, Service } from './api';
 
@@ -39,7 +40,6 @@ export default function SaasClient() {
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [refresh, setRefresh] = useState(0);
   const [token, setToken] = useState('');
   const [needsAccess, setNeedsAccess] = useState(false);
   const [useCase, setUseCase] = useState('');
@@ -55,12 +55,13 @@ export default function SaasClient() {
       setError(cause instanceof Error ? cause.message : 'โหลดข้อมูลไม่สำเร็จ');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [filters, token, refresh]);
+  }, [filters, token]);
 
   useEffect(() => { if (needsAccess) accessRef.current?.focus(); }, [needsAccess]);
 
   const useCases = useMemo(() => [...new Set(data?.starter_stacks.map(stack => stack.use_case) || [])], [data]);
   const activeUseCase = useCase || useCases[0] || '';
+  function refresh() { setFilters(current => ({ ...current })); }
   function filter(patch: Partial<Filters>) { setFilters(current => ({ ...current, ...patch, offset: 0 })); }
   function search(event: FormEvent) { event.preventDefault(); filter({ q: query.trim() }); }
   const summary = data?.summary;
@@ -70,21 +71,21 @@ export default function SaasClient() {
   const maxCategory = topCategories[0]?.count || 1;
 
   return <main className="saas-shell">
-    <header className="masthead"><a className="identity" href="/" aria-label="Solo Empire หน้าหลัก"><span className="seal">SE</span><span>Solo Empire <strong>SaaS ฟรี</strong></span></a><span className="mode">snapshot {data?.source.snapshot_date || '—'} · แก้ที่ {data?.source.path || 'systems/cloud-platform/'}</span></header>
+    <header className="masthead"><a className="identity" href="/"><span className="seal" aria-hidden="true">SE</span><span>Solo Empire <strong>SaaS ฟรี</strong></span></a><span className="mode">snapshot {data?.source.snapshot_date || '—'} · แก้ที่ {data?.source.path || 'systems/cloud-platform/'}</span></header>
 
     <section className="intro"><div><h1>บริการฟรีที่เลือกใช้ได้<br /><span>ก่อนจ่ายเงินจริง</span></h1><p>แคตตาล็อก free tier แยกตามหมวด เงื่อนไขบัตรเครดิต และการใช้เชิงพาณิชย์ ตัวเลขเป็น snapshot ควรตรวจโควตาปัจจุบันก่อนเปิดใช้</p></div>
-      <div className="metrics" aria-label="สรุปแคตตาล็อก">
+      <section className="metrics" aria-label="สรุปแคตตาล็อก">
         <div><span>บริการ</span><strong>{summary ? number(summary.services_total) : '—'}</strong><small>{summary ? `${summary.categories} หมวด` : 'กำลังอ่าน'}</small></div>
         <div><span>ไม่ต้องใช้บัตร</span><strong>{summary ? number(summary.no_card) : '—'}</strong><small>ระบุชัดว่า No</small></div>
         <div><span>เชิงพาณิชย์ได้</span><strong>{summary ? number(summary.commercial_yes) : '—'}</strong><small>ระบุชัดว่า Yes</small></div>
         <div><span>ต้องตรวจเอง</span><strong>{summary ? number(summary.needs_verification) : '—'}</strong><small>เงื่อนไขบัตรยังไม่ชัด</small></div>
-      </div>
+      </section>
     </section>
 
     {data && <section className="overview-grid">
       <div className="panel"><h2>หมวดที่มีบริการมากที่สุด</h2><div className="bars">{topCategories.map(item => <button key={item.value} type="button" className={filters.category === item.value ? 'bar-row selected' : 'bar-row'} aria-pressed={filters.category === item.value} onClick={() => filter({ category: filters.category === item.value ? '' : item.value })}><span className="bar-label">{item.value}</span><span className="bar-track" aria-hidden="true"><span className="bar-fill" style={{ width: `${(item.count / maxCategory) * 100}%` }} /></span><b>{item.count}</b></button>)}</div></div>
-      <div className="panel"><h2>Starter stacks</h2><div className="tabs" role="group" aria-label="รูปแบบโปรเจกต์">{useCases.map(name => <button key={name} type="button" className={activeUseCase === name ? 'tab selected' : 'tab'} aria-pressed={activeUseCase === name} onClick={() => setUseCase(name)}>{name}</button>)}</div>
-        <table className="stack-table"><thead><tr><th>Layer</th><th>ตัวเลือกหลัก</th><th>สำรอง</th></tr></thead><tbody>{data.starter_stacks.filter(stack => stack.use_case === activeUseCase).map((stack, index) => <tr key={`${stack.layer}-${index}`}><td><strong>{stack.layer}</strong>{stack.why && <small>{stack.why}</small>}</td><td>{stack.primary_free_option || '—'}</td><td>{[stack.fallback_1, stack.fallback_2].filter(Boolean).join(' · ') || '—'}</td></tr>)}</tbody></table>
+      <div className="panel"><h2>Starter stacks</h2><fieldset className="tabs" aria-label="รูปแบบโปรเจกต์">{useCases.map(name => <button key={name} type="button" className={activeUseCase === name ? 'tab selected' : 'tab'} aria-pressed={activeUseCase === name} onClick={() => setUseCase(name)}>{name}</button>)}</fieldset>
+        <table className="stack-table"><thead><tr><th>Layer</th><th>ตัวเลือกหลัก</th><th>สำรอง</th></tr></thead><tbody>{rowsWithKeys(data.starter_stacks.filter(stack => stack.use_case === activeUseCase), stack => [stack.layer, stack.primary_free_option, stack.fallback_1, stack.fallback_2]).map(({ row: stack, key }) => <tr key={key}><td><strong>{stack.layer}</strong>{stack.why && <small>{stack.why}</small>}</td><td>{stack.primary_free_option || '—'}</td><td>{[stack.fallback_1, stack.fallback_2].filter(Boolean).join(' · ') || '—'}</td></tr>)}</tbody></table>
       </div>
     </section>}
 
@@ -95,11 +96,11 @@ export default function SaasClient() {
       <select aria-label="บัตรเครดิต" value={filters.card} onChange={event => filter({ card: event.target.value })}><option value="">บัตรเครดิต: ทั้งหมด</option>{data?.signals.card.map(item => <option key={item.value} value={item.value}>{cardLabels[item.value]} ({item.count})</option>)}</select>
       <select aria-label="เชิงพาณิชย์" value={filters.commercial} onChange={event => filter({ commercial: event.target.value })}><option value="">เชิงพาณิชย์: ทั้งหมด</option>{data?.signals.commercial.map(item => <option key={item.value} value={item.value}>{commercialLabels[item.value]} ({item.count})</option>)}</select>
       {active && <button type="button" className="text-button" onClick={() => { setFilters(initial); setQuery(''); }}>ล้างตัวกรอง</button>}
-      <button type="button" className="secondary" onClick={() => setRefresh(value => value + 1)} disabled={loading}>รีเฟรช</button>
+      <button type="button" className="secondary" onClick={refresh} disabled={loading}>รีเฟรช</button>
     </form>
 
-    {needsAccess && <form className="access" onSubmit={event => { event.preventDefault(); setNeedsAccess(false); setToken(accessRef.current?.value.trim() || ''); if (accessRef.current) accessRef.current.value = ''; }}><label htmlFor="saas-access">กรอก access token</label><input id="saas-access" type="password" ref={accessRef} autoComplete="off" required /><button>เชื่อมต่อ</button><small>เก็บในหน่วยความจำของหน้านี้เท่านั้น</small></form>}
-    {error && !needsAccess && <div className="error" role="alert"><strong>อ่าน SaaS Catalog API ไม่ได้</strong><p>{error}</p><button type="button" onClick={() => setRefresh(value => value + 1)}>ลองอีกครั้ง</button></div>}
+    {needsAccess && <form className="access" onSubmit={event => { event.preventDefault(); setNeedsAccess(false); setToken(accessRef.current?.value.trim() || ''); if (accessRef.current) accessRef.current.value = ''; }}><label htmlFor="saas-access">กรอก access token</label><input id="saas-access" type="password" ref={accessRef} autoComplete="off" required /><button type="submit">เชื่อมต่อ</button><small>เก็บในหน่วยความจำของหน้านี้เท่านั้น</small></form>}
+    {error && !needsAccess && <div className="error" role="alert"><strong>อ่าน SaaS Catalog API ไม่ได้</strong><p>{error}</p><button type="button" onClick={refresh}>ลองอีกครั้ง</button></div>}
 
     <div className="section-heading"><h2>{filters.category || 'ทุกบริการ'}</h2><span aria-live="polite">{loading ? 'กำลังอ่าน…' : `${number(total)} บริการ · กดแถวเพื่อดูรายละเอียด`}</span></div>
     {loading && !data ? <p className="empty" role="status">กำลังอ่านแคตตาล็อก…</p>

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BACKENDS, isAllowed, resolveOrigin } from '../../lib/backends';
 import {
   activeAlerts, ApiError, getOverview, notificationId, notifyFreshAlerts, parseOverview, quotaState,
-  readNotificationLedger, resetCountdown, type UsageOverview,
+  readNotificationLedger, resetCountdown, type UsageOverview, type UsageWindow,
 } from './api';
 
 const NOW = Date.parse('2026-10-04T17:00:00Z');
@@ -121,6 +121,17 @@ describe('quota freshness and reset cycles', () => {
     // An exhausted limit from an old cycle must not block this cycle's recommendation.
     value.providers[0].windows[1].status = 'expired';
     expect(activeAlerts(value, NOW).map(item => item.alert.kind)).toEqual(['use_before_reset']);
+  });
+  it('recognizes an exhausted quota without a reset time and blocks use-before-reset notifications', () => {
+    const value = fixture();
+    const exhausted: UsageWindow = {
+      ...value.providers[0].windows[0], id: 'other-limit', used_percent: 100,
+      remaining_percent: 0, resets_at: null,
+    };
+    value.providers[0].windows.push(exhausted);
+    expect(quotaState(exhausted, NOW)).toBe('exhausted');
+    expect(activeAlerts(value, NOW)).toEqual([]);
+    expect(notifyFreshAlerts(value, NOW, {}, () => {}).sent).toBe(0);
   });
   it.each(['stale', 'error', 'not_connected'] as const)('never notifies from provider status %s', status => {
     const value = fixture(); value.providers[0].status = status;

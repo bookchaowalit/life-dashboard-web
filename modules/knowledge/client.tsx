@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { rowsWithKeys } from '@/lib/row-keys';
 import { ApiError, getDetail, getOverview, pageSize } from './api';
 import type { Detail, Filters, Overview } from './api';
 
@@ -27,6 +28,7 @@ export default function KnowledgeClient() {
   const accessRef = useRef<HTMLInputElement>(null);
   const detailRef = useRef<HTMLElement>(null);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry revalidates the active search without changing its filters.
   useEffect(() => {
     const controller = new AbortController();
     setLoading(true); setError('');
@@ -45,6 +47,7 @@ export default function KnowledgeClient() {
     if (needsAccess) accessRef.current?.focus();
   }, [needsAccess]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry also refreshes the selected document.
   useEffect(() => {
     if (!selected) return;
     const controller = new AbortController();
@@ -75,10 +78,10 @@ export default function KnowledgeClient() {
   const total = data?.summary.documents_matched || 0;
 
   return <main className="knowledge-shell">
-    <header className="masthead"><a className="identity" href="/" aria-label="Knowledge หน้าหลัก"><span className="seal">SE</span><span>Solo Empire <strong>Knowledge</strong></span></a><span className="mode">อ่านและสำรวจ</span></header>
+    <header className="masthead"><a className="identity" href="/"><span className="seal" aria-hidden="true">SE</span><span>Solo Empire <strong>Knowledge</strong></span></a><span className="mode">อ่านและสำรวจ</span></header>
     <section className="intro"><div><h1>ความรู้ที่หาเจอ<br /><span>และเชื่อมต่อกันได้</span></h1><p>ค้นหาเอกสาร เลือกหมวด แล้วตามความสัมพันธ์ไปยังเรื่องถัดไป</p></div><div className="catalog-note"><strong>{data ? number(data.summary.documents_total) : '—'} เอกสาร</strong><span>{data ? `${data.summary.root_areas} หมวด · ${number(data.summary.graph_edges)} ความสัมพันธ์ที่ระบุไว้` : 'กำลังอ่านสารบัญ'}</span><small>ข้อมูลจากสารบัญ · เนื้อหาฉบับเต็มอยู่ในไฟล์ต้นฉบับ</small></div></section>
     <form className="search" onSubmit={search}><label htmlFor="search">ค้นหาในคลัง</label><div><input id="search" type="search" placeholder="ชื่อเรื่อง หัวข้อ หรือ path…" value={query} maxLength={120} onChange={event => setQuery(event.target.value)} /><button type="submit">ค้นหา</button><button type="button" className="secondary" onClick={() => setRefresh(value => value + 1)} disabled={loading}>รีเฟรช</button></div></form>
-    {needsAccess && <form className="access" onSubmit={event => { event.preventDefault(); setNeedsAccess(false); setToken(accessRef.current?.value.trim() || ''); if (accessRef.current) accessRef.current.value = ''; }}><label htmlFor="access">กรอก access token สำหรับคลังส่วนตัว</label><input id="access" type="password" ref={accessRef} autoComplete="off" required /><button>เชื่อมต่อ</button><small>เก็บในหน่วยความจำของหน้านี้จนกว่าจะปิดหรือรีโหลด</small></form>}
+    {needsAccess && <form className="access" onSubmit={event => { event.preventDefault(); setNeedsAccess(false); setToken(accessRef.current?.value.trim() || ''); if (accessRef.current) accessRef.current.value = ''; }}><label htmlFor="access">กรอก access token สำหรับคลังส่วนตัว</label><input id="access" type="password" ref={accessRef} autoComplete="off" required /><button type="submit">เชื่อมต่อ</button><small>เก็บในหน่วยความจำของหน้านี้จนกว่าจะปิดหรือรีโหลด</small></form>}
     {error && !needsAccess && <div className="error" role="alert"><strong>เปิดคลังไม่ได้</strong><p>{error}</p><button type="button" onClick={() => setRefresh(value => value + 1)}>ลองอีกครั้ง</button></div>}
     <div className="workspace">
       <aside className="shelves" aria-label="หมวดเอกสาร"><h2>หมวด</h2><button className={!filters.root_area ? 'shelf selected' : 'shelf'} type="button" onClick={() => filter({ root_area: '' })} aria-pressed={!filters.root_area}><span>ทั้งหมด</span><b>{data ? number(data.summary.documents_total) : '—'}</b></button>{data?.shelves.map(shelf => <button key={shelf.key} type="button" className={`shelf ${filters.root_area === shelf.key ? 'selected' : ''}`} aria-pressed={filters.root_area === shelf.key} onClick={() => filter({ root_area: shelf.key })}><span>{labels[shelf.key] || shelf.label}<small>{labels[shelf.key] ? shelf.key : ''}</small></span><b>{number(shelf.count)}</b></button>)}</aside>
@@ -89,7 +92,7 @@ export default function KnowledgeClient() {
       </section>
       <aside className="inspector" ref={detailRef} aria-label="รายละเอียดเอกสาร"><h2>ตามรอยความรู้</h2>{!selected ? <div className="inspector-empty"><div className="connection-sample" aria-hidden="true"><span /><i /><span /><i /><span /></div><h3>เลือกเรื่องที่อยากรู้</h3><p>ดูที่มา หมวด และเอกสารที่เชื่อมโยงกันได้ตรงนี้</p></div> : detailLoading ? <p role="status">กำลังเปิดรายละเอียด…</p> : detailError ? <div className="error" role="alert"><p>{detailError}</p><button type="button" onClick={() => setRefresh(value => value + 1)}>ลองอีกครั้ง</button></div> : detail && <>
         <div className="detail-title"><span>{detail.document.document_type}</span><h3>{detail.document.title}</h3><p>{detail.document.description || 'ยังไม่มีคำอธิบาย'}</p></div><dl><div><dt>สถานะ</dt><dd>{detail.document.status}</dd></div><div><dt>วันที่แก้ไขในเอกสาร</dt><dd>{detail.document.updated || 'ไม่ได้ระบุ'}</dd></div><div><dt>ลิงก์ภายในทั้งหมด</dt><dd>{detail.document.internal_link_count}</dd></div></dl><div className="path-block"><label htmlFor="source-path">ไฟล์ต้นฉบับ</label><textarea id="source-path" readOnly value={detail.document.path} rows={3} /><button type="button" className="secondary" onClick={() => void copyPath()}>คัดลอก path</button><span role="status">{copied}</span></div>
-        <div className="tags" aria-label="หัวข้อ">{detail.document.tags.map(tag => <button key={tag} type="button" onClick={() => filter({ tag })}>{tag}</button>)}</div><h3 className="relation-heading">เอกสารที่เชื่อมโยง</h3><p className="relation-note">จาก parent / related ที่ระบุในสารบัญ</p><div className="relations">{detail.neighbors.length ? detail.neighbors.map((neighbor, index) => <button className="relation" key={`${neighbor.relation}-${neighbor.document.path}-${index}`} type="button" onClick={() => select(neighbor.document.path)}><small>{relations[neighbor.relation]}</small><strong>{neighbor.document.title}</strong><code>{neighbor.document.path}</code></button>) : <p className="empty">ยังไม่มีความสัมพันธ์ที่อ้างถึงเอกสารในคลังนี้</p>}</div></>}
+        <fieldset className="tags" aria-label="หัวข้อ">{detail.document.tags.map(tag => <button key={tag} type="button" onClick={() => filter({ tag })}>{tag}</button>)}</fieldset><h3 className="relation-heading">เอกสารที่เชื่อมโยง</h3><p className="relation-note">จาก parent / related ที่ระบุในสารบัญ</p><div className="relations">{detail.neighbors.length ? rowsWithKeys(detail.neighbors, neighbor => [neighbor.relation, neighbor.document.path]).map(({ row: neighbor, key }) => <button className="relation" key={key} type="button" onClick={() => select(neighbor.document.path)}><small>{relations[neighbor.relation]}</small><strong>{neighbor.document.title}</strong><code>{neighbor.document.path}</code></button>) : <p className="empty">ยังไม่มีความสัมพันธ์ที่อ้างถึงเอกสารในคลังนี้</p>}</div></>}
       </aside>
     </div><footer><span>Solo Empire Knowledge</span><span>สารบัญอัปเดต: {data?.catalog.modified_at || 'ยังไม่พร้อม'}</span>{token && <button type="button" className="text-button" onClick={() => { setToken(''); setData(null); setSelected(''); setDetail(null); }}>ออกจากคลัง</button>}</footer>
   </main>;

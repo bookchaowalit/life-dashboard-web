@@ -8,8 +8,11 @@
     "dev": "next dev --hostname 127.0.0.1 -p 3600",
     "build": "next build",
     "start": "next start --hostname 127.0.0.1 -p 3600",
+    "lint": "biome lint --config-path=./biome.json .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:a11y": "npm --prefix e2e test --",
+    "check:release": "node scripts/release-check.mjs",
     "scope-css": "node scripts/scope-css.mjs"
   },
   "dependencies": {
@@ -22,9 +25,11 @@
     "react-dom": "19.3.0"
   },
   "devDependencies": {
+    "@biomejs/biome": "2.6.9",
     "@types/node": "^26.6.1",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "playwright": "1.64.1",
     "typescript": "^7.0.2",
     "vitest": "^5.0.5"
   },

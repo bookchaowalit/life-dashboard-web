@@ -92,6 +92,18 @@ npm run dev
 ใน hosted mode ตั้ง `AI_USAGE_API_ORIGIN` เป็น HTTPS และ `AI_USAGE_API_ALLOW_REMOTE=true`
 พร้อม service-auth issuer, owner allowlist และ public key ฝั่ง backend ตามรูปแบบเดียวกับ metadata APIs
 
+เมื่อ staging เปิด AI Usage ให้รัน preflight จาก environment ของ staging เพื่อตรวจ origin,
+issuer, owner allowlist และ signing key จากนั้นรัน smoke กับ origin ของ API โดยตรง
+
+```bash
+node scripts/staging-preflight.mjs --all --json
+node scripts/staging-smoke.mjs --json
+```
+
+Smoke ตรวจว่า Owner Web รายงาน AI Usage เป็น `configured`, API ตอบ `/ready` ได้
+และทั้ง API กับ BFF ปฏิเสธการอ่านแบบ anonymous ผลนี้ครอบคลุม readiness และการปฏิเสธ
+anonymous request การอ่านหลังล็อกอินและความสดของ quota ต้องตรวจแยก
+
 หน้าเว็บอ่านใหม่ทุก 60 วินาทีเมื่อ visible; ข้อมูลเก่าหรือผิดพลาดระบุชัดเจน และรอบที่เลยเวลารีเซ็ต
 ไม่ถือเป็นโควตาปัจจุบัน ปุ่มแจ้งเตือนขอ browser permission เมื่อผู้ใช้กดเท่านั้น ไม่มี service worker
 หรือการส่งข้อความภายนอก จึงต้องเปิดหน้านี้ไว้ การแจ้งเตือนใช้เฉพาะ snapshot สดและบันทึกเฉพาะ
@@ -138,8 +150,10 @@ Today/Cloud/Production บน hosted mode ตอบ `service_auth_unavailable` �
 legacy Hub token ใช้เฉพาะ explicit nonproduction loopback demo
 
 `GET /api/health` แสดงเฉพาะชื่อ configuration และสถานะ, ไม่มีค่า env/subject/secret/token
-ready เป็น configuration readiness ของ identity และ metadata services ทั้งสี่ ไม่ใช่การตรวจ live backend หรือการยืนยันว่า module อื่นพร้อม
-เมื่อ configuration ไม่ครบตอบ 503 และหน้า login แสดงข้อความสำหรับผู้ดูแล
+ready ใช้ผลตรวจการตั้งค่า identity และ metadata services สี่ตัวที่จำเป็นใน `services`
+`optionalServices` แสดงสถานะการตั้งค่า AI Usage แยกจากบริการที่จำเป็น
+เมื่อ configuration ที่จำเป็นไม่ครบตอบ 503 และหน้า login แสดงข้อความสำหรับผู้ดูแล
+ผลนี้ยืนยันเฉพาะการตั้งค่าฝั่งเว็บ การตรวจว่า backend ตอบได้ให้ใช้ probe ของบริการนั้น
 ตั้ง production และ preview secrets แยกกัน; preview ใช้เฉพาะ isolated test destinations/keys ที่ผู้ดูแลอนุญาต
 
 แนวทาง library: [openid-client example](https://github.com/panva/openid-client/blob/main/examples/oauth.ts),
@@ -149,13 +163,37 @@ ready เป็น configuration readiness ของ identity และ metadata
 
 1. คัดลอก client และ `lib/api.ts` ไปที่ `modules/<module>/` แล้วเปลี่ยน path เป็น `/api/<module>/v1/...`
 2. `npm run scope-css -- <module> <globals.css เดิม> modules/<module>/module.css`
-3. สร้าง `app/<module>/page.tsx` ครอบด้วย `<div className="m-<module>">`
+3. สร้าง `app/<module>/page.tsx` ครอบด้วย `<div className="m-<module>">` และกำหนดชื่อหน้าด้วย `metadata.title`
 4. ลงทะเบียน backend ใน `lib/backends.ts` และเมนูใน `lib/modules.ts`
 
 ## ตรวจสอบ
 
 ```bash
+npm run lint
 npm run typecheck
 npm test
 npm run build
 ```
+
+`npm run lint` ใช้ Biome ตรวจโค้ดด้วยกฎสำหรับ React และ Next.js ข้อผิดพลาดทำให้ CI ล้มเหลว ส่วนคำเตือนจะแสดงในผลตรวจ
+
+ชุดทดสอบการเข้าถึงเปิดแอปบน loopback ด้วยบัญชี demo แล้วใช้ Chromium ตรวจคีย์บอร์ด ชื่อหน้า ชื่อลิงก์ และคอนทราสต์
+
+```bash
+npm ci --prefix e2e
+npm --prefix e2e exec -- playwright install chromium
+npm run test:a11y
+```
+
+### ตรวจ release candidate ในเครื่อง
+
+ติดตั้ง Chromium ตามเวอร์ชัน Playwright ใน lockfile และเตรียม Python ที่ติดตั้งแพ็กเกจ `service_auth` รวมถึง `openssl` สำหรับสร้างใบรับรองทดสอบ
+
+```bash
+npx playwright install chromium
+SERVICE_AUTH_PYTHON=/path/to/auth-test-venv/bin/python npm run --silent check:release -- --json
+```
+
+คำสั่งตรวจ typecheck, Vitest, สคริปต์ Node, Python auth parity, production build และ Chromium ในสำเนาชั่วคราวของ checkout เบราว์เซอร์ตรวจการปฏิเสธผู้ใช้ที่ยังไม่เข้าสู่ระบบ การเข้าสู่ระบบผ่าน OIDC จำลอง การอ่าน Accounts ผ่าน BFF ด้วย service JWT และการออกจากระบบ บริการทดสอบฟังบน loopback และใช้ข้อมูลจำลอง
+
+ผล JSON แสดงสถานะของทุก phase สำหรับ Core quality gate ส่วน hosted OIDC, การตรวจหลัง deploy และ UAT ใช้หลักฐานแยกตามสภาพแวดล้อม

@@ -104,18 +104,15 @@ export function isWindowActive(window: UsageWindow, now: number): boolean {
   return window.status === 'active' && window.resets_at !== null && Date.parse(window.resets_at) > now;
 }
 export function quotaState(window: UsageWindow, now: number): 'normal' | 'low' | 'exhausted' | 'unknown' | 'expired' {
-  if (window.status === 'expired') return 'expired';
-  if (window.resets_at === null) return 'unknown';
-  if (!isWindowActive(window, now)) return 'expired';
-  if (window.remaining_percent === null) return 'unknown';
-  if (window.remaining_percent === 0) return 'exhausted';
+  if (window.status === 'expired' || (window.resets_at !== null && !isWindowActive(window, now))) return 'expired';
+  if (window.used_percent === 100 || window.remaining_percent === 0) return 'exhausted';
+  if (window.resets_at === null || window.remaining_percent === null) return 'unknown';
   return window.remaining_percent <= 15 ? 'low' : 'normal';
 }
 export function activeAlerts(overview: UsageOverview, now: number): ActiveAlert[] {
   return overview.providers.flatMap(provider => {
     if (!isProviderFresh(provider, overview, now)) return [];
-    const exhausted = provider.windows.some(window => isWindowActive(window, now) &&
-      ((window.used_percent !== null && window.used_percent >= 100) || window.remaining_percent === 0));
+    const exhausted = provider.windows.some(window => quotaState(window, now) === 'exhausted');
     return provider.alerts.filter(alert => !(exhausted && alert.kind === 'use_before_reset') &&
       provider.windows.some(window => window.id === alert.window_id && isWindowActive(window, now)) &&
       Date.parse(alert.resets_at) > now).map(alert => ({ provider, alert }));

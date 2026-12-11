@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
+import { rowsWithKeys } from '@/lib/row-keys';
 import { ApiError, getOverview } from './api';
 import type { Account, Count, Filters, Group, Overview } from './api';
 
@@ -30,7 +31,7 @@ function GroupCard({ group, accounts }: { group: Group; accounts: Account[] }) {
     {group.description && <p className="group-description">{group.description}</p>}
     <table>
       <thead><tr><th>แพลตฟอร์ม</th><th>ชื่อ</th><th>วัตถุประสงค์</th><th>สถานะ</th></tr></thead>
-      <tbody>{accounts.map((account, index) => <tr key={`${account.platform}-${account.name}-${index}`}>
+      <tbody>{rowsWithKeys(accounts, account => [account.platform, account.name, account.purpose, account.evidence]).map(({ row: account, key }) => <tr key={key}>
         <td className="platform">{account.platform}</td>
         <td><code>{account.name}</code></td>
         <td>{account.purpose}{account.evidence && <small>หลักฐาน: {account.evidence}</small>}</td>
@@ -46,7 +47,6 @@ export default function AccountsClient() {
   const [data, setData] = useState<Overview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [refresh, setRefresh] = useState(0);
   const [token, setToken] = useState('');
   const [needsAccess, setNeedsAccess] = useState(false);
   const accessRef = useRef<HTMLInputElement>(null);
@@ -61,25 +61,26 @@ export default function AccountsClient() {
       setError(cause instanceof Error ? cause.message : 'โหลดข้อมูลไม่สำเร็จ');
     }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => controller.abort();
-  }, [filters, token, refresh]);
+  }, [filters, token]);
 
   useEffect(() => { if (needsAccess) accessRef.current?.focus(); }, [needsAccess]);
 
+  function refresh() { setFilters(current => ({ ...current })); }
   function filter(patch: Partial<Filters>) { setFilters(current => ({ ...current, ...patch })); }
   function search(event: FormEvent) { event.preventDefault(); filter({ q: query.trim() }); }
   const active = Boolean(filters.q || filters.status || filters.platform || filters.kind);
   const summary = data?.summary;
 
   return <main className="accounts-shell">
-    <header className="masthead"><a className="identity" href="/" aria-label="Solo Empire หน้าหลัก"><span className="seal">SE</span><span>Solo Empire <strong>บัญชี</strong></span></a><span className="mode">อ่านอย่างเดียว · แก้ที่ {data?.source.path || 'accounts/ACCOUNT-MATRIX.yaml'}</span></header>
+    <header className="masthead"><a className="identity" href="/"><span className="seal" aria-hidden="true">SE</span><span>Solo Empire <strong>บัญชี</strong></span></a><span className="mode">อ่านอย่างเดียว · แก้ที่ {data?.source.path || 'accounts/ACCOUNT-MATRIX.yaml'}</span></header>
 
     <section className="intro"><div><h1>บัญชีทุกแพลตฟอร์ม<br /><span>ในภาพเดียว</span></h1><p>ตัวตน แบรนด์ และบันทึกเดิม แยกตามสถานะ เพื่อดูว่าอะไรใช้งานจริง อะไรยังรอยืนยัน</p></div>
-      <div className="metrics" aria-label="สรุปบัญชี">
+      <section className="metrics" aria-label="สรุปบัญชี">
         <div><span>ทั้งหมด</span><strong>{summary ? number(summary.accounts_total) : '—'}</strong><small>{summary ? `${summary.groups} กลุ่ม · ${summary.platforms} แพลตฟอร์ม` : 'กำลังอ่าน'}</small></div>
         <div><span>ใช้งาน</span><strong>{summary ? number(summary.active) : '—'}</strong><small>สถานะ active</small></div>
         <div><span>ต้องตรวจ</span><strong>{summary ? number(summary.needs_attention) : '—'}</strong><small>setup หรือรอยืนยัน</small></div>
         <div><span>ไม่ระบุตัวตน</span><strong>{data ? number(data.anonymous.identities) : '—'}</strong><small>แสดงเป็นจำนวนเท่านั้น</small></div>
-      </div>
+      </section>
     </section>
 
     <form className="toolbar" onSubmit={search}>
@@ -87,13 +88,13 @@ export default function AccountsClient() {
       <button type="submit">ค้นหา</button>
       <select aria-label="สถานะ" value={filters.status} onChange={event => filter({ status: event.target.value })}><option value="">ทุกสถานะ</option>{data?.signals.statuses.map(item => <option key={item.value} value={item.value}>{statusLabel(item.value)} ({item.count})</option>)}</select>
       <select aria-label="แพลตฟอร์ม" value={filters.platform} onChange={event => filter({ platform: event.target.value })}><option value="">ทุกแพลตฟอร์ม</option>{data?.signals.platforms.map(item => <option key={item.value} value={item.value}>{item.value} ({item.count})</option>)}</select>
-      <div className="tabs" role="group" aria-label="ประเภทกลุ่ม">{['', 'identity', 'brand', 'existing'].map(kind => <button key={kind || 'all'} type="button" className={filters.kind === kind ? 'tab selected' : 'tab'} aria-pressed={filters.kind === kind} onClick={() => filter({ kind })}>{kind ? kinds[kind] : 'ทั้งหมด'}</button>)}</div>
+      <fieldset className="tabs" aria-label="ประเภทกลุ่ม">{['', 'identity', 'brand', 'existing'].map(kind => <button key={kind || 'all'} type="button" className={filters.kind === kind ? 'tab selected' : 'tab'} aria-pressed={filters.kind === kind} onClick={() => filter({ kind })}>{kind ? kinds[kind] : 'ทั้งหมด'}</button>)}</fieldset>
       {active && <button type="button" className="text-button" onClick={() => { setFilters(initial); setQuery(''); }}>ล้างตัวกรอง</button>}
-      <button type="button" className="secondary" onClick={() => setRefresh(value => value + 1)} disabled={loading}>รีเฟรช</button>
+      <button type="button" className="secondary" onClick={refresh} disabled={loading}>รีเฟรช</button>
     </form>
 
-    {needsAccess && <form className="access" onSubmit={event => { event.preventDefault(); setNeedsAccess(false); setToken(accessRef.current?.value.trim() || ''); if (accessRef.current) accessRef.current.value = ''; }}><label htmlFor="accounts-access">กรอก access token</label><input id="accounts-access" type="password" ref={accessRef} autoComplete="off" required /><button>เชื่อมต่อ</button><small>เก็บในหน่วยความจำของหน้านี้เท่านั้น</small></form>}
-    {error && !needsAccess && <div className="error" role="alert"><strong>อ่าน Accounts API ไม่ได้</strong><p>{error}</p><button type="button" onClick={() => setRefresh(value => value + 1)}>ลองอีกครั้ง</button></div>}
+    {needsAccess && <form className="access" onSubmit={event => { event.preventDefault(); setNeedsAccess(false); setToken(accessRef.current?.value.trim() || ''); if (accessRef.current) accessRef.current.value = ''; }}><label htmlFor="accounts-access">กรอก access token</label><input id="accounts-access" type="password" ref={accessRef} autoComplete="off" required /><button type="submit">เชื่อมต่อ</button><small>เก็บในหน่วยความจำของหน้านี้เท่านั้น</small></form>}
+    {error && !needsAccess && <div className="error" role="alert"><strong>อ่าน Accounts API ไม่ได้</strong><p>{error}</p><button type="button" onClick={refresh}>ลองอีกครั้ง</button></div>}
 
     <div className="workspace">
       <section className="groups" aria-labelledby="groups-title">
