@@ -27,7 +27,7 @@ jobs:
     uses: bookchaowalit/platform-ci-workflows/.github/workflows/security.yml@493a7f5c322219e61245cf17f1fa34de2c35a22b # v1.6.6
 
   design-floor:
-    uses: bookchaowalit/platform-ci-workflows/.github/workflows/design-floor.yml@3c5e72882cb0f65269df2903d38c891004f2cdd9 # v1.6.11
+    uses: bookchaowalit/platform-ci-workflows/.github/workflows/design-floor.yml@44f839d54c30b968234e0b030a9da414662d3dbe # v1.7.0
     with:
       build-command: NEXT_TELEMETRY_DISABLED=1 npm run build
 
