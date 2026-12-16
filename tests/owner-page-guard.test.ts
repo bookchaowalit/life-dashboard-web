@@ -26,48 +26,79 @@ function findPageFiles(dir: string): string[] {
 const BEFORE_REGEX = '(,=:[!&|?{;+-*%~^';
 
 // Reads the source once and returns it twice, both with comments removed: `code` keeps string and
-// regex literals as written, `masked` has the same length with their contents blanked, so text
-// inside a literal never counts as code. Strings are followed so the // in 'https://x' is not a
-// comment; anywhere else `//` starts one, also right after code (`const x = 1// ...`).
+// regex literals as written, `masked` has the same length with their text blanked, so text inside a
+// literal never counts as code. Strings are followed so the // in 'https://x' is not a comment;
+// anywhere else `//` starts one, also right after code (`const x = 1// ...`). In a template only
+// the text is blanked: what is inside ${...} is code and is read as code.
 function scan(source: string): { code: string; masked: string } {
   let code = '';
   let masked = '';
   let last = ''; // last non-space character of code, to tell a regex from a division
   let i = 0;
-  while (i < source.length) {
-    const ch = source[i];
-    const next = source[i + 1];
-    const quote = ch === "'" || ch === '"' || ch === '`';
-    if (ch === '/' && next === '/') {
-      while (i < source.length && source[i] !== '\n') i++;
-    } else if (ch === '/' && next === '*') {
-      const end = source.indexOf('*/', i + 2);
-      i = end === -1 ? source.length : end + 2;
-      code += ' ';
-      masked += ' ';
-    } else if (quote || (ch === '/' && (last === '' || BEFORE_REGEX.includes(last)))) {
-      // A literal ends at its unescaped closing character; only a template may span lines.
-      let j = i + 1;
-      while (j < source.length && source[j] !== ch && (ch === '`' || source[j] !== '\n')) {
-        j += source[j] === '\\' ? 2 : 1;
+  const emit = (text: string, hide = false) => {
+    code += text;
+    masked += hide ? text.replace(/[^\n]/g, ' ') : text;
+  };
+  // Reads the text of a template up to its closing backtick; i is just past the opening one.
+  const readTemplate = () => {
+    while (i < source.length) {
+      const ch = source[i];
+      if (ch === '`') {
+        emit(ch);
+        i++;
+        return;
       }
-      j = Math.min(j, source.length);
-      const end = source[j] === ch ? j + 1 : j;
-      code += source.slice(i, end);
-      // A template can run code in ${...}, so its text stays visible (an await in it counts as an
-      // await), but the guard's name is blanked: a guard written inside a template is not the guard.
-      const inner = source.slice(i + 1, j);
-      const hidden = ch === '`' ? inner.replace(/requirePageOwner/g, (m) => ' '.repeat(m.length)) : inner.replace(/[^\n]/g, ' ');
-      masked += ch + hidden + source.slice(j, end);
-      i = end;
-      last = ch;
-    } else {
-      code += ch;
-      masked += ch;
-      if (!/\s/.test(ch)) last = ch;
-      i++;
+      if (ch === '$' && source[i + 1] === '{') {
+        emit('${');
+        i += 2;
+        last = '{';
+        readCode(true);
+        if (i < source.length) emit(source[i++]);
+      } else {
+        const length = ch === '\\' ? 2 : 1;
+        emit(source.slice(i, i + length), true);
+        i += length;
+      }
     }
-  }
+  };
+  // Reads code to the end of the source, or inside ${...} to the `}` that closes it.
+  const readCode = (inTemplate: boolean) => {
+    let depth = 0;
+    while (i < source.length) {
+      const ch = source[i];
+      const next = source[i + 1];
+      if (inTemplate && ch === '}' && depth === 0) return;
+      if (ch === '/' && next === '/') {
+        while (i < source.length && source[i] !== '\n') i++;
+      } else if (ch === '/' && next === '*') {
+        const end = source.indexOf('*/', i + 2);
+        i = end === -1 ? source.length : end + 2;
+        emit(' ');
+      } else if (ch === '`') {
+        emit(ch);
+        i++;
+        readTemplate();
+        last = ch;
+      } else if (ch === "'" || ch === '"' || (ch === '/' && (last === '' || BEFORE_REGEX.includes(last)))) {
+        // A string or regex ends at its unescaped closing character, on the same line.
+        let j = i + 1;
+        while (j < source.length && source[j] !== ch && source[j] !== '\n') j += source[j] === '\\' ? 2 : 1;
+        j = Math.min(j, source.length);
+        emit(ch);
+        emit(source.slice(i + 1, j), true);
+        if (source[j] === ch) emit(source[j++]);
+        i = j;
+        last = ch;
+      } else {
+        if (ch === '{') depth++;
+        if (ch === '}') depth--;
+        emit(ch);
+        if (!/\s/.test(ch)) last = ch;
+        i++;
+      }
+    }
+  };
+  readCode(false);
   return { code, masked };
 }
 
@@ -79,6 +110,44 @@ function closingIndex(masked: string, open: number): number {
     else if (')]}'.includes(masked[i]) && --depth === 0) return i + 1;
   }
   return -1;
+}
+
+// Index of the `{` that opens a function body, searching from just past its parameter list. A
+// return type may come first (`): Promise<{ id: string }> {`): a `{` that belongs to the type sits
+// inside <...> or follows a character a type goes on after, and is skipped with its contents.
+// Returns -1 when no body is found.
+function bodyOpenIndex(masked: string, paramsEnd: number): number {
+  let angle = 0;
+  let last = '';
+  for (let i = paramsEnd; i < masked.length; i++) {
+    const ch = masked[i];
+    if (/\s/.test(ch)) continue;
+    if (ch === '>' && last === '=') continue; // the arrow of a function type: a type still follows
+    if (ch === '<') angle++;
+    else if (ch === '>') angle--;
+    else if (ch === '(' || ch === '[' || ch === '{') {
+      if (ch === '{' && angle === 0 && !/[:,|&=]/.test(last)) return i;
+      const end = closingIndex(masked, i);
+      if (end === -1) return -1;
+      i = end - 1;
+      last = masked[i];
+      continue;
+    }
+    last = ch;
+  }
+  return -1;
+}
+
+// The text with the bodies of nested functions (`function ... {}` and `=> {}`) taken out, so a
+// return or throw inside one of them is not read as leaving the outer function.
+function withoutFunctionBodies(text: string): string {
+  let out = '';
+  for (let i = 0; i < text.length; i++) {
+    const end = text[i] === '{' && /(=>|\bfunction\b[^{}]*\))\s*$/.test(out) ? closingIndex(text, i) : -1;
+    if (end === -1) out += text[i];
+    else i = end - 1;
+  }
+  return out;
 }
 
 // Rule: the file imports requirePageOwner from @/lib/page-auth, and inside the body of its default
@@ -98,8 +167,8 @@ function guardProblem(source: string): string | null {
   const head = /^export\s+default\s+(?:async\s+)?function\b\s*\w*\s*\(/.exec(masked.slice(exportAt));
   if (!head) return 'has a default export that is not a function declaration';
   const paramsEnd = closingIndex(masked, exportAt + head[0].length - 1);
-  const bodyStart = paramsEnd === -1 ? -1 : paramsEnd + masked.slice(paramsEnd).search(/\S/);
-  const bodyEnd = bodyStart >= 0 && masked[bodyStart] === '{' ? closingIndex(masked, bodyStart) : -1;
+  const bodyStart = paramsEnd === -1 ? -1 : bodyOpenIndex(masked, paramsEnd);
+  const bodyEnd = bodyStart === -1 ? -1 : closingIndex(masked, bodyStart);
   if (bodyEnd === -1) return 'has a default export whose body cannot be read';
   const body = masked.slice(bodyStart + 1, bodyEnd - 1);
   const call = /\bawait\s+requirePageOwner\s*\(\s*\)/.exec(body);
@@ -110,9 +179,9 @@ function guardProblem(source: string): string | null {
   if (opened !== 0) return 'awaits requirePageOwner() only inside a nested function or block';
   // The guard must be a statement of its own that always runs: it starts the body or follows a `;`
   // or `}`, so `() => await ...`, `if (x) await ...` and `x || await ...` do not count, and nothing
-  // before it may leave the function.
+  // before it may leave the function (a return or throw inside a nested function does not).
   if (!/(^|[;}])\s*$/.test(before)) return 'awaits requirePageOwner() as part of another statement';
-  if (/\b(return|throw)\b/.test(before)) return 'can return or throw before requirePageOwner()';
+  if (/\b(return|throw)\b/.test(withoutFunctionBodies(before))) return 'can return or throw before requirePageOwner()';
   return null;
 }
 
@@ -272,7 +341,58 @@ describe('checker on fixture directories', () => {
       "import { requirePageOwner } from '@/lib/page-auth';",
       'export default async function Page() { return `' + '$' + '{await requirePageOwner()}`; }',
     ].join('\n');
+    expect(guardProblem(bad)).toMatch(/nested function or block/);
+  });
+
+  it('accepts a guarded page with brackets and words in template text before the guard', () => {
+    const ok = [
+      "import { requirePageOwner } from '@/lib/page-auth';",
+      'export default async function Page() {',
+      '  const label = `( return await {`;',
+      '  await requirePageOwner();',
+      '  return label;',
+      '}',
+    ].join('\n');
+    expect(guardProblem(ok)).toBeNull();
+  });
+
+  it('accepts a guarded page with a return type', () => {
+    const page = (returnType: string) =>
+      [
+        "import { requirePageOwner } from '@/lib/page-auth';",
+        `export default async function Page(): ${returnType} {`,
+        '  await requirePageOwner();',
+        '  return null;',
+        '}',
+        'async function helper() { await load(); }',
+      ].join('\n');
+    expect(guardProblem(page('Promise<React.ReactNode>'))).toBeNull();
+    expect(guardProblem(page('Promise<{ id: string } | null>'))).toBeNull();
+    expect(guardProblem(page('{ id: string } | null'))).toBeNull();
+  });
+
+  it('still rejects an unguarded page with a return type whose helper has the guard', () => {
+    const bad = [
+      "import { requirePageOwner } from '@/lib/page-auth';",
+      'export default async function Page(): Promise<{ id: string } | null> { return null; }',
+      'async function helper() { await requirePageOwner(); }',
+    ].join('\n');
     expect(guardProblem(bad)).toMatch(/does not await/);
+  });
+
+  it('accepts a return inside a helper declared before the guard, not one of the page itself', () => {
+    const page = (first: string) =>
+      [
+        "import { requirePageOwner } from '@/lib/page-auth';",
+        'export default async function Page() {',
+        first,
+        '  await requirePageOwner();',
+        '  return null;',
+        '}',
+      ].join('\n');
+    expect(guardProblem(page('  const label = (n: number) => { return String(n); };'))).toBeNull();
+    expect(guardProblem(page('  function label(n: number) { return String(n); }'))).toBeNull();
+    expect(guardProblem(page('  if (process.env.X) { return null; }'))).toMatch(/return or throw/);
   });
 
   it('reports a default export it cannot read instead of passing it', () => {
