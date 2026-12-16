@@ -54,7 +54,11 @@ function scan(source: string): { code: string; masked: string } {
       j = Math.min(j, source.length);
       const end = source[j] === ch ? j + 1 : j;
       code += source.slice(i, end);
-      masked += ch + source.slice(i + 1, j).replace(/[^\n]/g, ' ') + source.slice(j, end);
+      // A template can run code in ${...}, so its text stays visible (an await in it counts as an
+      // await), but the guard's name is blanked: a guard written inside a template is not the guard.
+      const inner = source.slice(i + 1, j);
+      const hidden = ch === '`' ? inner.replace(/requirePageOwner/g, (m) => ' '.repeat(m.length)) : inner.replace(/[^\n]/g, ' ');
+      masked += ch + hidden + source.slice(j, end);
       i = end;
       last = ch;
     } else {
@@ -104,6 +108,11 @@ function guardProblem(source: string): string | null {
   if (/\bawait\b/.test(before)) return 'awaits something before requirePageOwner()';
   const opened = before.replace(/[^([{]/g, '').length - before.replace(/[^)\]}]/g, '').length;
   if (opened !== 0) return 'awaits requirePageOwner() only inside a nested function or block';
+  // The guard must be a statement of its own that always runs: it starts the body or follows a `;`
+  // or `}`, so `() => await ...`, `if (x) await ...` and `x || await ...` do not count, and nothing
+  // before it may leave the function.
+  if (!/(^|[;}])\s*$/.test(before)) return 'awaits requirePageOwner() as part of another statement';
+  if (/\b(return|throw)\b/.test(before)) return 'can return or throw before requirePageOwner()';
   return null;
 }
 
@@ -228,6 +237,42 @@ describe('checker on fixture directories', () => {
       'export default async function Page() { async function unused() { await requirePageOwner(); } return null; }',
     ].join('\n');
     expect(guardProblem(bad)).toMatch(/nested/);
+  });
+
+  it('rejects a guard that is only the body of an unused arrow function', () => {
+    const bad = [
+      "import { requirePageOwner } from '@/lib/page-auth';",
+      'export default async function Page() { const unused = async () => await requirePageOwner(); return null; }',
+    ].join('\n');
+    expect(guardProblem(bad)).toMatch(/another statement/);
+  });
+
+  it('rejects a guard that runs only on a condition', () => {
+    const bad = [
+      "import { requirePageOwner } from '@/lib/page-auth';",
+      'export default async function Page() { if (process.env.X) await requirePageOwner(); return null; }',
+    ].join('\n');
+    expect(guardProblem(bad)).toMatch(/another statement/);
+  });
+
+  it('rejects data awaited inside a template literal before the guard', () => {
+    const bad = [
+      "import { requirePageOwner } from '@/lib/page-auth';",
+      'export default async function Page() {',
+      '  const title = `' + '$' + '{await load()}`;',
+      '  await requirePageOwner();',
+      '  return title;',
+      '}',
+    ].join('\n');
+    expect(guardProblem(bad)).toMatch(/before/);
+  });
+
+  it('rejects a guard that only appears inside a template literal', () => {
+    const bad = [
+      "import { requirePageOwner } from '@/lib/page-auth';",
+      'export default async function Page() { return `' + '$' + '{await requirePageOwner()}`; }',
+    ].join('\n');
+    expect(guardProblem(bad)).toMatch(/does not await/);
   });
 
   it('reports a default export it cannot read instead of passing it', () => {
