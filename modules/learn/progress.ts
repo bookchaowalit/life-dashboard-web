@@ -4,7 +4,7 @@ export const quizKey = (slug: string) => `seclab:quiz:${slug}`;
 const atKey = (slug: string) => `seclab:quiz-at:${slug}`;
 
 export type Answers = Record<string, number>;
-export type Progress = { done: number; right: number; total: number };
+export type Progress = { done: number; right: number; total: number; savedAt?: string | null };
 
 export function remember(slug: string) {
   try { localStorage.setItem(LAST, slug); } catch {}
@@ -28,6 +28,11 @@ export function storageWorks(): boolean {
     localStorage.removeItem('seclab:probe');
     return true;
   } catch { return false; }
+}
+
+/** When this browser last changed its answers (ISO), or null. */
+export function localAt(slug: string): string | null {
+  try { return localStorage.getItem(atKey(slug)); } catch { return null; }
 }
 
 /** Mark this browser's answers as changed now (compared with the cell's saved_at). */

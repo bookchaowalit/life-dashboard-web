@@ -11,6 +11,7 @@ const html = `<header class="top">
       <span><i class="sw bad"></i>ถูกปฏิเสธ / ยกเลิก</span>
       <span><i class="sw rep"></i>คำตอบกลับ</span>
     </div>
+    <div class="ch-score-slot"></div>
   </div>
 </header>
 
@@ -337,8 +338,8 @@ POST /introspect  (RFC 7662)</pre><p class="muted" style="font-size:.84rem">ท�
       <path class="ln" d="M330 64 L408 80" marker-end="url(#rbm)"/>
       <path class="ln" d="M330 176 L408 160" marker-end="url(#rbm)"/>
       <path class="ln" d="M330 184 L408 208" marker-end="url(#rbm)"/>
-      <text x="138" y="96" style="font-size:10.5px;fill:var(--muted)">user_roles</text>
-      <text x="334" y="122" style="font-size:10.5px;fill:var(--muted)">role_permissions</text>
+      <text x="138" y="96" style="font-size:12px;fill:var(--muted)">user_roles</text>
+      <text x="334" y="122" style="font-size:12px;fill:var(--muted)">role_permissions</text>
     </svg></div>
     <div class="tbl"><table class="matrix">
       <thead><tr><th>Permission</th><th>Accountant</th><th>Manager</th><th>Auditor</th></tr></thead>
@@ -397,9 +398,9 @@ document.viewer = viewer + parent→project.viewer</pre>
       </div>
       <div style="display:grid;gap:10px;align-content:start">
         <div class="field"><span>ถามว่า</span>
-          <div class="row-btns"><select id="rUser" class="sel"><option>user:book</option><option>user:ann</option></select>
+          <div class="row-btns"><select id="rUser" class="sel" aria-label="ผู้ใช้"><option>user:book</option><option>user:ann</option></select>
           <span class="mono" style="align-self:center">viewer ของ</span>
-          <select id="rObj" class="sel"><option>document:D1</option><option>document:D2</option><option>project:A</option><option>project:B</option></select></div></div>
+          <select id="rObj" class="sel" aria-label="สิ่งที่ถาม (object)"><option>document:D1</option><option>document:D2</option><option>project:A</option><option>project:B</option></select></div></div>
         <div class="verdict" id="rVerdict"></div>
       </div>
     </div>
@@ -496,7 +497,7 @@ document.viewer = viewer + parent→project.viewer</pre>
       <g class="nd"><rect x="300" y="10" width="160" height="40" rx="8"/><text x="318" y="35">Customer Apps</text></g>
       <g class="nd"><rect x="510" y="10" width="160" height="40" rx="8"/><text x="534" y="35">Mobile Apps</text></g>
       <path class="ln" d="M170 50 L330 92" marker-end="url(#sam)"/><path class="ln" d="M380 50 L380 90" marker-end="url(#sam)"/><path class="ln" d="M590 50 L430 92" marker-end="url(#sam)"/>
-      <text x="390" y="76" style="font-size:11px;fill:var(--muted)">OIDC / SSO</text>
+      <text x="390" y="76" style="font-size:12px;fill:var(--muted)">OIDC / SSO</text>
       <g class="nd hub"><rect x="40" y="94" width="680" height="96" rx="12"/><text x="58" y="118" style="font-weight:600">Central IAM Platform</text>
         <text class="s" x="58" y="142">Identity Provider · Credential Management · Token &amp; Session</text>
         <text class="s" x="58" y="160">Tenant Membership · Federation · Key Management</text>

@@ -21,12 +21,12 @@ document.querySelectorAll(".trace").forEach(box=>{
   const ix={};F.actors.forEach((a,i)=>{ix[a.id]=i});
   const X=i=>i*COL+COL/2;
   box.innerHTML=`<div class="trace-bar"><span class="ttl">${esc(F.title)}</span>
-    <button class="btn" data-a="prev" aria-label="ขั้นก่อนหน้า">◀ ก่อนหน้า</button>
+    <button class="btn" data-a="prev">◀ ก่อนหน้า</button>
     <span class="ctr" data-a="ctr"></span>
     <button class="btn pri" data-a="next">ถัดไป ▶</button>
     <button class="btn" data-a="play">เล่นอัตโนมัติ</button></div>
     <div class="svgbox"></div><div class="detail" aria-live="polite"></div>`;
-  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:"img","aria-label":F.title});
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:"group","aria-label":F.title});
   box.querySelector(".svgbox").appendChild(svg);
   const defs=el("defs",{},svg);
   ["wire","key","ok","bad","muted"].forEach(k=>{const m=el("marker",{id:`m-${id}-${k}`,viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"},defs);el("path",{d:"M0 0L10 5L0 10z",style:`fill:var(--${k==="muted"?"muted":k})`},m)});
@@ -40,7 +40,7 @@ document.querySelectorAll(".trace").forEach(box=>{
   F.steps.forEach((s,n)=>{
     const y=TOP+n*ROW+22;const a=ix[s.f],b=ix[s.t];
     const self=a===b;const kind=self?"self k-"+s.k:"k-"+s.k+(s.rep?" k-rep":"");
-    const g=el("g",{class:"row "+kind,tabindex:"0",role:"button","aria-label":`ขั้น ${n+1}: ${s.lb}`},svg);
+    const g=el("g",{class:"row "+kind,tabindex:"0",role:"button"},svg);
     el("rect",{class:"hit",x:0,y:y-ROW/2-2,width:W,height:ROW},g);
     const num=el("text",{class:"num",x:6,y:y+4},g);num.textContent=String(n+1).padStart(2,"0");
     const mk=`url(#m-${id}-${self?"muted":s.k})`;
@@ -74,6 +74,7 @@ document.querySelectorAll(".trace").forEach(box=>{
     if(s.checks)h+=`<div><b>สิ่งที่ตรวจ</b><ul class="checks">${s.checks.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></div>`;
     if(s.tip)h+=`<div class="tip"><b>ออกสอบ:</b> ${esc(s.tip)}</div>`;
     det.innerHTML=h;
+    {const pre=det.querySelector("pre");if(pre)pre.setAttribute("tabindex","0")}
     cancelAnimationFrame(raf);
     if(!r.self&&!reduced){const x1=X(r.a),x2=X(r.b),yy=r.y+6,t0=performance.now();
       const step=t=>{const p=Math.min(1,(t-t0)/650);pkt.setAttribute("cx",x1+(x2-x1)*p);pkt.setAttribute("cy",yy);pkt.style.fill=`var(--${s.k==="key"?"key":s.k==="ok"?"ok":s.k==="bad"?"bad":"wire"})`;if(p<1)raf=requestAnimationFrame(step);else pkt.setAttribute("cx",-20)};raf=requestAnimationFrame(step)}
@@ -195,7 +196,7 @@ if(document.getElementById("quizBox"))(function(){
     const done=Object.keys(ans).length,right=Object.entries(ans).filter(([i,a])=>QUIZ[i]&&QUIZ[i][2]===a).length;
     sc.textContent=`ถูก ${right} / ตอบแล้ว ${done} จาก ${QUIZ.length}`;
   }
-  box.addEventListener("change",e=>{const m=e.target.name&&e.target.name.match(/^q(\d+)$/);if(!m)return;ans[m[1]]=Number(e.target.value);save();const y=scrollY,fid=e.target.id;render();scrollTo(0,y);const f=document.getElementById(fid);if(f)f.focus({preventScroll:true})});
+  const onQuiz=e=>{const m=e.target.name&&e.target.name.match(/^q(\d+)$/);if(!m)return;ans[m[1]]=Number(e.target.value);save();const y=scrollY,fid=e.target.id;render();scrollTo(0,y);const f=document.getElementById(fid);if(f)f.focus({preventScroll:true})};box.addEventListener("change",onQuiz);cleanups.push(()=>box.removeEventListener("change",onQuiz));
   document.getElementById("qReset").onclick=()=>{ans={};save();render()};
   render();
 })();
@@ -207,5 +208,9 @@ if(document.getElementById("navlinks"))(function(){
   for(const s of document.querySelectorAll("section.ch"))io.observe(s);
   cleanups.push(()=>io.disconnect());
 })();
+/* ---------- keyboard access to regions that scroll sideways ---------- */
+const markScrollers=()=>{for(const el of document.querySelectorAll(".tbl,.fig,.svgbox,.out,.detail pre,.wrap#navlinks")){const s=el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1;if(s&&!el.hasAttribute("tabindex")){el.setAttribute("tabindex","0");el.dataset.scrollTab="1"}else if(!s&&el.dataset.scrollTab){el.removeAttribute("tabindex");delete el.dataset.scrollTab}}};
+for(const el of document.querySelectorAll(".out"))if(!el.hasAttribute("tabindex"))el.setAttribute("tabindex","0");
+markScrollers();window.addEventListener("resize",markScrollers);cleanups.push(()=>window.removeEventListener("resize",markScrollers));
 return ()=>{for(const f of cleanups)f()};
 }

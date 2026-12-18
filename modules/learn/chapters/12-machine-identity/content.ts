@@ -11,6 +11,7 @@ const html = `<header class="top">
       <span><code>{ … }</code> = ส่งแบบเข้ารหัสแล้ว</span>
       <span><code>[ … ]K</code> = ล็อกหรือเซ็นด้วย key K</span>
     </div>
+    <div class="ch-score-slot"></div>
   </div>
 </header>
 
@@ -56,7 +57,7 @@ const html = `<header class="top">
       <path class="ln" d="M180 222 C240 222 250 170 298 168" marker-end="url(#ma)"/>
       <path class="ln bad" d="M180 290 C250 290 260 200 320 192" marker-end="url(#mb)"/>
       <text x="200" y="262" style="fill:var(--bad);font-size:12px">ปลอมชื่อได้ไหม?</text>
-      <text x="196" y="16" style="font-size:11px;fill:var(--muted)">Authenticated Requests</text>
+      <text x="196" y="16" style="font-size:12px;fill:var(--muted)">Authenticated Requests</text>
       <path class="ln" d="M470 135 C520 130 530 75 578 72" marker-end="url(#ma)"/>
       <path class="ln" d="M470 150 L578 150" marker-end="url(#ma)"/>
       <path class="ln" d="M470 165 C520 170 530 225 578 228" marker-end="url(#ma)"/>
@@ -198,7 +199,7 @@ n-8f2c41
       <path class="ln key" d="M380 58 L380 80" marker-end="url(#mk)"/>
       <path class="ln key" d="M340 130 C300 140 230 140 200 150" marker-end="url(#mk)"/>
       <path class="ln key" d="M420 130 C460 140 530 140 560 150" marker-end="url(#mk)"/>
-      <text x="392" y="74" style="font-size:11px;fill:var(--key)">ลงลายเซ็น</text>
+      <text x="392" y="74" style="font-size:12px;fill:var(--key)">ลงลายเซ็น</text>
     </svg>
     <p class="cap">ลูกศรสีอำพัน = CA ใช้ private key ของตัวเองเซ็น certificate ชั้นล่าง ผู้ตรวจไล่ chain ขึ้นไปจนเจอ root ที่อยู่ใน trust store</p>
   </div>
