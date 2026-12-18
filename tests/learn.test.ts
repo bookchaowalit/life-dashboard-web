@@ -231,6 +231,15 @@ describe('learning cell writes: duplicates and completion time', () => {
   });
 });
 
+describe('accessibility of course markup', () => {
+  it('names every select and keeps inline text at 12px or more', () => {
+    for (const [slug, html] of Object.entries(HTML)) {
+      for (const [tag] of html.matchAll(/<select[^>]*>/g)) expect(tag, slug).toMatch(/aria-label=|id="[^"]+"[^>]*aria-labelledby=/);
+      for (const [, px] of html.matchAll(/font-size:(\d+(?:\.\d+)?)px/g)) expect(Number(px), slug).toBeGreaterThanOrEqual(12);
+    }
+  });
+});
+
 describe('navigation', () => {
   it('shows the course in the main menu', () => {
     expect(VISIBLE_MODULES.find((m) => m.id === 'learn')?.href).toBe('/learn');

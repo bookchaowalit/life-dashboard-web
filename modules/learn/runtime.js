@@ -21,12 +21,12 @@ document.querySelectorAll(".trace").forEach(box=>{
   const ix={};F.actors.forEach((a,i)=>{ix[a.id]=i});
   const X=i=>i*COL+COL/2;
   box.innerHTML=`<div class="trace-bar"><span class="ttl">${esc(F.title)}</span>
-    <button class="btn" data-a="prev" aria-label="ขั้นก่อนหน้า">◀ ก่อนหน้า</button>
+    <button class="btn" data-a="prev">◀ ก่อนหน้า</button>
     <span class="ctr" data-a="ctr"></span>
     <button class="btn pri" data-a="next">ถัดไป ▶</button>
     <button class="btn" data-a="play">เล่นอัตโนมัติ</button></div>
     <div class="svgbox"></div><div class="detail" aria-live="polite"></div>`;
-  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:"img","aria-label":F.title});
+  const svg=el("svg",{viewBox:`0 0 ${W} ${H}`,width:W,height:H,role:"group","aria-label":F.title});
   box.querySelector(".svgbox").appendChild(svg);
   const defs=el("defs",{},svg);
   ["wire","key","ok","bad","muted"].forEach(k=>{const m=el("marker",{id:`m-${id}-${k}`,viewBox:"0 0 10 10",refX:"9",refY:"5",markerWidth:"7",markerHeight:"7",orient:"auto-start-reverse"},defs);el("path",{d:"M0 0L10 5L0 10z",style:`fill:var(--${k==="muted"?"muted":k})`},m)});
@@ -40,7 +40,7 @@ document.querySelectorAll(".trace").forEach(box=>{
   F.steps.forEach((s,n)=>{
     const y=TOP+n*ROW+22;const a=ix[s.f],b=ix[s.t];
     const self=a===b;const kind=self?"self k-"+s.k:"k-"+s.k+(s.rep?" k-rep":"");
-    const g=el("g",{class:"row "+kind,tabindex:"0",role:"button","aria-label":`ขั้น ${n+1}: ${s.lb}`},svg);
+    const g=el("g",{class:"row "+kind,tabindex:"0",role:"button"},svg);
     el("rect",{class:"hit",x:0,y:y-ROW/2-2,width:W,height:ROW},g);
     const num=el("text",{class:"num",x:6,y:y+4},g);num.textContent=String(n+1).padStart(2,"0");
     const mk=`url(#m-${id}-${self?"muted":s.k})`;
@@ -207,5 +207,9 @@ if(document.getElementById("navlinks"))(function(){
   for(const s of document.querySelectorAll("section.ch"))io.observe(s);
   cleanups.push(()=>io.disconnect());
 })();
+/* ---------- keyboard access to regions that scroll sideways ---------- */
+const markScrollers=()=>{for(const el of document.querySelectorAll(".tbl,.fig,.svgbox,.out,.detail pre,.wrap#navlinks")){const s=el.scrollWidth>el.clientWidth+1||el.scrollHeight>el.clientHeight+1;if(s&&!el.hasAttribute("tabindex")){el.setAttribute("tabindex","0");el.dataset.scrollTab="1"}else if(!s&&el.dataset.scrollTab){el.removeAttribute("tabindex");delete el.dataset.scrollTab}}};
+for(const el of document.querySelectorAll(".out"))if(!el.hasAttribute("tabindex"))el.setAttribute("tabindex","0");
+markScrollers();window.addEventListener("resize",markScrollers);cleanups.push(()=>window.removeEventListener("resize",markScrollers));
 return ()=>{for(const f of cleanups)f()};
 }

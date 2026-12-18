@@ -31,15 +31,14 @@ export default function CourseHome({ saved }: { saved: Record<string, Progress> 
       <section className="hero">
         <div className="wrap hero-in">
           <div className="hero-text">
-            <p className="eyebrow">Security Engineering · เตรียมสอบ cert</p>
+            <p className="eyebrow">Security Lab · Auth Engineering · เตรียมสอบ cert</p>
             <h1>เห็นทุก packet ก่อนเข้าห้องสอบ</h1>
             <p className="lede">
-              บทเรียน security ที่ไล่ทีละขั้นว่าใครส่งอะไรให้ใคร ใช้ key ตัวไหน และฝั่งรับตรวจอะไร มีห้องทดลองที่คำนวณ
-              crypto จริงในเบราว์เซอร์ จุดออกสอบ และ quiz ท้ายบท
+              ไล่ทีละขั้นว่าใครส่งอะไรให้ใคร ใช้ key ตัวไหน และฝั่งรับตรวจอะไร พร้อมห้องทดลอง จุดออกสอบ และ quiz ที่เก็บคะแนนให้
             </p>
             <div className="cta">
               <Link className="btn pri" href="/learn/00-auth-architecture">เริ่มบท 00 ภาพรวม</Link>
-              <a className="btn" href="#learn">ดูบทเรียนทั้งหมด</a>
+              <a className="btn" href="#learn">ดูทั้ง {s.planned} บท</a>
             </div>
             <dl className="stats">
               <div><dt>บทที่เปิด</dt><dd>{s.chapters}<small>/{s.planned}</small></dd></div>
@@ -54,8 +53,8 @@ export default function CourseHome({ saved }: { saved: Record<string, Progress> 
 
       <Explorer tracks={tracks} certs={CERTS} saved={saved} />
 
-      <section className="wrap sec">
-        <div className="sec-head"><h2>เรียนแต่ละบทอย่างไร</h2></div>
+      <section className="wrap sec" aria-labelledby="how-title">
+        <div className="sec-head"><h2 id="how-title">เรียนแต่ละบทอย่างไร</h2></div>
         <ol className="how">
           <li><b>ดูภาพรวม</b><span>อ่านว่าปัญหาคืออะไร และกลไกนี้อยู่ layer ไหน</span></li>
           <li><b>กดผ่านแผนภาพ</b><span>กดถัดไปทีละขั้น อ่าน payload และสิ่งที่ฝั่งรับตรวจ</span></li>
