@@ -74,6 +74,7 @@ document.querySelectorAll(".trace").forEach(box=>{
     if(s.checks)h+=`<div><b>สิ่งที่ตรวจ</b><ul class="checks">${s.checks.map(c=>`<li>${esc(c)}</li>`).join("")}</ul></div>`;
     if(s.tip)h+=`<div class="tip"><b>ออกสอบ:</b> ${esc(s.tip)}</div>`;
     det.innerHTML=h;
+    {const pre=det.querySelector("pre");if(pre)pre.setAttribute("tabindex","0")}
     cancelAnimationFrame(raf);
     if(!r.self&&!reduced){const x1=X(r.a),x2=X(r.b),yy=r.y+6,t0=performance.now();
       const step=t=>{const p=Math.min(1,(t-t0)/650);pkt.setAttribute("cx",x1+(x2-x1)*p);pkt.setAttribute("cy",yy);pkt.style.fill=`var(--${s.k==="key"?"key":s.k==="ok"?"ok":s.k==="bad"?"bad":"wire"})`;if(p<1)raf=requestAnimationFrame(step);else pkt.setAttribute("cx",-20)};raf=requestAnimationFrame(step)}
@@ -195,7 +196,7 @@ if(document.getElementById("quizBox"))(function(){
     const done=Object.keys(ans).length,right=Object.entries(ans).filter(([i,a])=>QUIZ[i]&&QUIZ[i][2]===a).length;
     sc.textContent=`ถูก ${right} / ตอบแล้ว ${done} จาก ${QUIZ.length}`;
   }
-  box.addEventListener("change",e=>{const m=e.target.name&&e.target.name.match(/^q(\d+)$/);if(!m)return;ans[m[1]]=Number(e.target.value);save();const y=scrollY,fid=e.target.id;render();scrollTo(0,y);const f=document.getElementById(fid);if(f)f.focus({preventScroll:true})});
+  const onQuiz=e=>{const m=e.target.name&&e.target.name.match(/^q(\d+)$/);if(!m)return;ans[m[1]]=Number(e.target.value);save();const y=scrollY,fid=e.target.id;render();scrollTo(0,y);const f=document.getElementById(fid);if(f)f.focus({preventScroll:true})};box.addEventListener("change",onQuiz);cleanups.push(()=>box.removeEventListener("change",onQuiz));
   document.getElementById("qReset").onclick=()=>{ans={};save();render()};
   render();
 })();

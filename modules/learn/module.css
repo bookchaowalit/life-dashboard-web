@@ -417,3 +417,13 @@
 .m-learn .plan-certs {display:none}
 .m-learn .plan-row {padding:10px 12px}
 }
+.m-learn .ch-score-slot {min-height:64px}
+.m-learn .ch-score-slot:empty {min-height:64px}
+@media (max-width:480px) {
+.m-learn .sb-chapters li {grid-template-columns:2em minmax(0,1fr) 3em;grid-template-areas:"n t v" "n b b"}
+.m-learn .sb-no {grid-area:n}
+.m-learn .sb-t {grid-area:t;white-space:normal}
+.m-learn .sb-bar {grid-area:b}
+.m-learn .sb-v {grid-area:v}
+.m-learn .ch-score-slot, .m-learn .ch-score-slot:empty {min-height:104px}
+}

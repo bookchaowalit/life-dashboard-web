@@ -425,3 +425,7 @@ code{font-size:max(.88em,12px)}
 .sb-cap{font-size:.8rem;color:var(--muted);margin-top:2px}
 
 @media (max-width:560px){.plan-certs{display:none}.plan-row{padding:10px 12px}}
+
+.ch-score-slot{min-height:64px}
+.ch-score-slot:empty{min-height:64px}
+@media (max-width:480px){.sb-chapters li{grid-template-columns:2em minmax(0,1fr) 3em;grid-template-areas:"n t v" "n b b"}.sb-no{grid-area:n}.sb-t{grid-area:t;white-space:normal}.sb-bar{grid-area:b}.sb-v{grid-area:v}.ch-score-slot,.ch-score-slot:empty{min-height:104px}}

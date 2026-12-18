@@ -30,15 +30,26 @@ export default function ChapterRuntime({ html, slug, flows, quiz, saved, savedAt
     const canSync = storageWorks();
     const stopChapter = initChapter(flows, quiz, quizKey(slug));
     // Quiz score summary goes into the chapter header, next to the title.
+    // The markup reserves the slot (no layout shift); older markup gets one appended.
+    let mount: Element | null = node.querySelector('header.top .ch-score-slot');
+    let added = false;
     const header = node.querySelector('header.top .wrap');
-    let mount: HTMLDivElement | null = null;
-    if (header) {
+    if (!mount && header) {
       mount = document.createElement('div');
       mount.className = 'ch-score-slot';
       header.appendChild(mount);
-      setSlot(mount);
+      added = true;
     }
-    const refresh = () => setAnswers(readAnswers(slug));
+    setSlot(mount);
+    // Read the answers shown on screen, so the summary is right even when browser storage is blocked.
+    const refresh = () => {
+      const shown: Answers = {};
+      for (const input of node.querySelectorAll<HTMLInputElement>('#quizBox input[type=radio]:checked')) {
+        const m = /^q(\d+)$/.exec(input.name);
+        if (m) shown[m[1]] = Number(input.value);
+      }
+      setAnswers(Object.keys(shown).length ? shown : readAnswers(slug));
+    };
     refresh();
     const stopLabs = LABS[slug]?.();
 
@@ -72,12 +83,14 @@ export default function ChapterRuntime({ html, slug, flows, quiz, saved, savedAt
     const onChange = (event: Event) => {
       const target = event.target as HTMLInputElement | null;
       if (!target?.name || !/^q\d+$/.test(target.name)) return;
-      refresh();
+      setSync('idle');
+      setTimeout(refresh, 0);
       schedule(1200);
     };
     const onReset = (event: Event) => {
       if ((event.target as HTMLElement | null)?.id !== 'qReset') return;
-      refresh();
+      setSync('idle');
+      setTimeout(() => setAnswers({}), 0);
       schedule(300);
     };
     node.addEventListener('change', onChange);
@@ -91,7 +104,7 @@ export default function ChapterRuntime({ html, slug, flows, quiz, saved, savedAt
       node.removeEventListener('click', onReset);
       stopChapter();
       stopLabs?.();
-      mount?.remove();
+      if (added) mount?.remove();
       setSlot(null);
       delete node.dataset.ready;
     };

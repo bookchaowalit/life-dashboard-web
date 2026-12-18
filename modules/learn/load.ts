@@ -11,7 +11,7 @@ async function saved(env: Env): Promise<Map<string, Saved>> {
 
 export async function loadCourseProgress(env: Env): Promise<Record<string, Progress>> {
   const out: Record<string, Progress> = {};
-  for (const [slug, s] of await saved(env)) if (Object.hasOwn(CONTENT, slug)) out[slug] = score(s.answers, answerKey(slug));
+  for (const [slug, s] of await saved(env)) if (Object.hasOwn(CONTENT, slug)) out[slug] = { ...score(s.answers, answerKey(slug)), savedAt: s.savedAt };
   return out;
 }
 

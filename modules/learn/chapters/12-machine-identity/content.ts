@@ -11,6 +11,7 @@ const html = `<header class="top">
       <span><code>{ … }</code> = ส่งแบบเข้ารหัสแล้ว</span>
       <span><code>[ … ]K</code> = ล็อกหรือเซ็นด้วย key K</span>
     </div>
+    <div class="ch-score-slot"></div>
   </div>
 </header>
 

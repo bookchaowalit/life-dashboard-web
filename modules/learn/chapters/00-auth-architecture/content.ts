@@ -11,6 +11,7 @@ const html = `<header class="top">
       <span><i class="sw bad"></i>ถูกปฏิเสธ / ยกเลิก</span>
       <span><i class="sw rep"></i>คำตอบกลับ</span>
     </div>
+    <div class="ch-score-slot"></div>
   </div>
 </header>
 

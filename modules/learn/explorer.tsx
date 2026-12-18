@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
 
 import type { Cert, CertId, Chapter } from './catalog';
-import { lastVisited, type Progress as P, readAnswers, score } from './progress';
+import { lastVisited, localAt, type Progress as P, readAnswers, score } from './progress';
 
 export type CardData = Chapter & { diagrams: number; labs: number; answers: number[] };
 export type TrackData = { id: string; title: string; en: string; blurb: string; chapters: CardData[] };
@@ -19,7 +19,7 @@ export default function Explorer({ tracks, certs, saved }: { tracks: TrackData[]
   const [q, setQ] = useState('');
   const [cert, setCert] = useState<CertId | 'all'>('all');
   const [openOnly, setOpenOnly] = useState(false);
-  const [progress, setProgress] = useState<Progress>({});
+  const [progress, setProgress] = useState<Progress>(() => ({ ...saved }));
   const [last, setLast] = useState<string | null>(null);
 
   useEffect(() => {
@@ -29,7 +29,10 @@ export default function Explorer({ tracks, certs, saved }: { tracks: TrackData[]
         if (!c.answers.length) continue;
         const local = score(readAnswers(c.slug), c.answers);
         const server = saved[c.slug];
-        p[c.slug] = server && server.done > local.done ? server : local;
+        const at = localAt(c.slug);
+        // The newer copy wins: the cell's saved_at against this browser's last change.
+        const serverNewer = server && (local.done === 0 || (server.savedAt != null && (!at || server.savedAt > at)));
+        p[c.slug] = serverNewer ? server : local;
       }
     }
     setProgress(p);
@@ -186,7 +189,7 @@ function ScoreBoard({ open, progress, resume, resumed }: { open: CardData[]; pro
               return (
                 <li key={c.slug}>
                   <span className="sb-no">{c.no}</span>
-                  <span className="sb-t">{c.en}</span>
+                  <span className="sb-t" title={c.en}>{c.en}</span>
                   <span className="sb-bar" aria-hidden="true"><b style={{ width: `${pct(p)}%` }} /></span>
                   <span className="sb-v">{p?.done ? `${pct(p)}%` : '—'}</span>
                 </li>
