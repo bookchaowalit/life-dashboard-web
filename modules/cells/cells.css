@@ -49,3 +49,4 @@
 .m-cells .cells-unavailable p { margin: 6px 0; }
 .m-cells .cells-unavailable small { color: #6e6e67; }
 @media (max-width: 700px) { .m-cells .cells-row { flex-direction: column; align-items: flex-start; } .m-cells .cells-dl { grid-template-columns: 1fr; } }
+.m-cells .cells-table-wrap { overflow-x: auto; }

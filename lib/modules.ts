@@ -17,6 +17,7 @@ export const MODULES: ModuleLink[] = [
   { id: 'revenue', label: 'รายได้', description: 'ยอดรายได้ต่อสกุลเงิน รายการล่าสุด และใบแจ้งหนี้ที่ค้าง (อ่านอย่างเดียว)', href: '/revenue', migrated: true },
   { id: 'crm', label: 'ลูกค้า (CRM)', description: 'ดีลแต่ละขั้น งานติดตาม และลูกค้า (อ่านอย่างเดียว)', href: '/crm', migrated: true },
   { id: 'owner-cash', label: 'เงินสดเจ้าของ', description: 'เงินสดที่เจ้าของใช้ได้ต่อเดือน แยกตามสายรายได้ เทียบเป้า 100,000 บาท (อ่านอย่างเดียว)', href: '/owner-cash', migrated: true },
+  { id: 'income', label: 'ช่องทางหารายได้', description: 'ทุกสายหาเงินที่ลงมือแล้ว เงินเข้าจริง ชั่วโมง และประเภทรายได้ 140 แบบ (อ่านอย่างเดียว)', href: '/income', migrated: true },
   { id: 'finance', label: 'การเงิน', description: 'บัญชี รายการ งบ subscription หนี้ การลงทุน และภาษี (อ่านอย่างเดียว)', href: '/finance', migrated: true },
   { id: 'projects', label: 'โปรเจกต์', description: 'โปรเจกต์ที่เปิดอยู่ ความคืบหน้า และงานย่อยที่ติดขัด (อ่านอย่างเดียว)', href: '/projects', migrated: true },
   { id: 'operating', label: 'รอบทำงาน', description: 'รอบทำงานปัจจุบัน งานที่รับปาก KPI และการทบทวนล่าสุด (อ่านอย่างเดียว)', href: '/operating', migrated: true },
