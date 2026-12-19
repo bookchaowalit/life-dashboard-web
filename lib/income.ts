@@ -202,7 +202,10 @@ export async function loadIncome(session: OwnerSession, env: Env, fetchImpl: Fet
       read(CHANNELS_PATH), read(CATALOG_PATH), read(ACCOUNTS_PATH).catch(() => null),
     ]);
     const updated = [channels.updated_at, catalog.updated_at].filter((v): v is string => typeof v === 'string').sort().pop() ?? null;
-    return { ok: true, data: buildView(String(channels.content), String(catalog.content), updated, accounts ? String(accounts.content) : null) };
+    const data = buildView(String(channels.content), String(catalog.content), updated, accounts ? String(accounts.content) : null);
+    // An empty or changed document must not look like "no lanes, nothing to review".
+    if (!data.lanes.length || !data.counts.total) return fail('upstream');
+    return { ok: true, data };
   } catch (error) {
     return fail((error as { code?: CellErrorCode }).code ?? 'upstream');
   }

@@ -149,6 +149,16 @@ describe('income view', () => {
     expect(html).toContain('<b>Demo App Store</b>');
   });
 
+  it('keeps small amounts and the full account status', () => {
+    const channels = CHANNELS.replace('| 10 USD | 25 |', '| 0.04 USD | 25 |');
+    const accounts = ACCOUNTS.replace('| ต้องเปิด | ฟรี |', '| ต้องเปิด (เปิด A ก่อน, B รอ) | ฟรี |');
+    expect(channels).not.toBe(CHANNELS);
+    expect(accounts).not.toBe(ACCOUNTS);
+    const html = renderToStaticMarkup(<IncomeView data={buildView(channels, CATALOG, null, accounts)} filter="all" />);
+    expect(html).toContain('<td>0.04 USD</td>');
+    expect(html).toContain('ต้องเปิด (เปิด A ก่อน, B รอ)</span>');
+  });
+
   it('is listed in the money menu group', () => {
     expect(VISIBLE_MODULES.find((m) => m.id === 'income')?.href).toBe('/income');
     expect(NAV_GROUPS.find((g) => g.id === 'money')?.ids).toContain('income');
@@ -195,6 +205,17 @@ describe('loadIncome', () => {
     const result = await loadIncome(session, await env(), partial);
     expect(result.ok && result.data.lanes.length).toBe(7);
     expect(result.ok && result.data.accounts).toEqual([]);
+  });
+
+  it('shows the unavailable state when a required document is empty or has no table', async () => {
+    const serve = (channels: string, catalog: string): FetchLike => async (input) => {
+      const path = new URL(String(input)).searchParams.get('path');
+      const content = path === CHANNELS_PATH ? channels : path === ACCOUNTS_PATH ? ACCOUNTS : catalog;
+      return new Response(JSON.stringify({ document: { content, encoding: 'utf-8' } }), { status: 200 });
+    };
+    const unavailable = { ok: false, code: 'upstream', cell: 'Knowledge' };
+    expect(await loadIncome(session, await env(), serve('', CATALOG))).toEqual(unavailable);
+    expect(await loadIncome(session, await env(), serve(CHANNELS, '# หัวข้อ\n\nไม่มีตาราง'))).toEqual(unavailable);
   });
 
   it('turns failures into the unavailable state instead of throwing', async () => {

@@ -7,6 +7,8 @@ const STATUS_PILL: Record<CatalogStatus, string> = { active: 'st-active', planne
 export const FILTERS: Array<CatalogStatus | 'all'> = ['all', 'active', 'planned', 'unseen'];
 
 const number = (value: number) => value.toLocaleString('th-TH', { maximumFractionDigits: 1 });
+/** Money keeps every decimal that was written: 0.04 USD must not show as 0 USD. */
+const money = (value: number) => value.toLocaleString('th-TH', { maximumFractionDigits: Math.min((String(value).split('.')[1] ?? '').length, 20) });
 
 export default function IncomeViewComponent({ data, filter }: { data: IncomeView; filter: CatalogStatus | 'all' }) {
   const earning = data.lanes.filter((lane) => lane.earning);
@@ -57,7 +59,7 @@ export default function IncomeViewComponent({ data, filter }: { data: IncomeView
                 <tr key={lane.name}>
                   <td><b>{lane.name}</b><br /><small>{lane.codes.join(', ')}</small></td>
                   <td>{lane.status}</td>
-                  <td>{lane.paid !== null ? `${number(lane.paid)} ${lane.currency}` : (lane.paidText || '—')}
+                  <td>{lane.paid !== null ? `${money(lane.paid)} ${lane.currency}` : (lane.paidText || '—')}
                     {lane.paid !== null && lane.paidText.includes('(') && <><br /><small>{lane.paidText.slice(lane.paidText.indexOf('('))}</small></>}</td>
                   <td>{lane.hours !== null ? number(lane.hours) : '—'}</td>
                   <td>{lane.perHour !== null ? `${lane.perHour.toLocaleString('th-TH', { maximumFractionDigits: 2 })} ${lane.currency}` : '—'}</td>
@@ -85,7 +87,7 @@ export default function IncomeViewComponent({ data, filter }: { data: IncomeView
                     {account.payout && account.payout !== '-' && <span>รับเงิน: {account.payout}</span>}
                   </span>
                 </div>
-                <span className="cells-pill st-in_progress">ต้องเปิด</span>
+                <span className="cells-pill st-in_progress">{account.status}</span>
               </li>
             ))}
           </ul>
