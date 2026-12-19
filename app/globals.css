@@ -2,7 +2,7 @@
 * { box-sizing: border-box; }
 html, body { margin: 0; background: #f7f7f4; color: #1d211f; font-family: var(--font-thai), 'Noto Sans Thai', Tahoma, sans-serif; line-height: 1.6; }
 /* Shell: sidebar with grouped modules on wide screens, top bar + menu panel on narrow screens. */
-:root { --shell-side: 252px; }
+:root { --shell-side: 252px; --shell-left: 0px; }
 html { scroll-padding-top: var(--shell-nav-height, 0px); }
 .shell-skip-link { position: fixed; top: 8px; left: 8px; z-index: 60; display: inline-flex; align-items: center; min-height: 44px; padding: 8px 16px; border-radius: 6px; background: #c8f25b; color: #1d211f; font-weight: 700; transform: translateY(calc(-100% - 16px)); }
 .shell-skip-link:focus-visible { transform: none; outline: 2px solid #1d211f; outline-offset: 2px; }
@@ -30,18 +30,20 @@ body.shell-menu-open { overflow: hidden; }
 .shell-group h2 { margin: 10px 12px 2px; color: #a7afaa; font-size: 12px; font-weight: 600; letter-spacing: .06em; }
 .shell-group ul { display: grid; gap: 1px; margin: 0; padding: 0; list-style: none; }
 .shell-none { margin: 8px 12px; color: #c5cbc7; font-size: 14px; }
+.shell-none:empty { display: none; }
 .shell-logout { margin-top: auto; padding-top: 10px; border-top: 1px solid #333a36; }
 .shell-logout button { width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #4a524d; border-radius: 8px; background: transparent; color: #e8ece9; font: inherit; font-size: 14px; cursor: pointer; }
 .shell-logout button:hover { background: #333a36; }
 
-@media (min-width: 1024px) {
+@media (min-width: 1280px) {
+  :root { --shell-left: var(--shell-side); }
   body { padding-left: var(--shell-side); }
   .shell-nav { position: fixed; top: 0; left: 0; bottom: 0; width: var(--shell-side); }
   .shell-bar, .shell-scrim { display: none; }
   .shell-nav .shell-panel, .shell-nav.is-open .shell-panel { display: flex; position: static; height: 100%; width: auto; box-shadow: none; }
   .shell-brand-side { display: block; padding: 6px 12px 4px; font-size: 18px; }
   .shell-nav-login { position: sticky; bottom: auto; width: auto; }
-  body:has(.shell-nav-login) { padding-left: 0; }
+  body:has(.shell-nav-login) { padding-left: 0; --shell-left: 0px; }
   .shell-nav-login .shell-bar { display: flex; }
 }
 
@@ -51,7 +53,7 @@ body.shell-menu-open { overflow: hidden; }
 .shell-date { margin: 0; color: #5a5f57; font-size: 14px; }
 .shell-home h1 { margin: 0; font-size: 2rem; }
 .shell-lede { margin: 0; color: #5a5f57; }
-.shell-section { margin-top: 28px; scroll-margin-top: calc(var(--shell-nav-height, 0px) + 16px); }
+.shell-section { margin-top: 28px; scroll-margin-top: 16px; }
 .shell-section > h2, .shell-section-head h2 { margin: 0; font-size: 1.15rem; }
 .shell-section-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-bottom: 12px; padding-top: 20px; border-top: 1px solid #d3d4cb; }
 .shell-section-head p { margin: 0; color: #5a5f57; font-size: 14px; }
@@ -73,7 +75,6 @@ body.shell-menu-open { overflow: hidden; }
 .shell-card.is-quick .shell-card-text { color: #c5cbc7; }
 .shell-card.is-quick .shell-tag { border-color: #4a524d; color: #c5cbc7; }
 .shell-card.is-quick:hover { border-color: #c8f25b; }
-.shell-card.is-quick:focus-visible { outline-color: #c8f25b; }
 @media (max-width: 700px) { .shell-home { padding: 20px 16px 40px; } .shell-home h1 { font-size: 1.6rem; } }
 @media (prefers-reduced-motion: reduce) { .shell-card { transition: none; } }
 /* Analytics consent (components/analytics): bottom sheet below the sticky nav; both choices share one rule. */

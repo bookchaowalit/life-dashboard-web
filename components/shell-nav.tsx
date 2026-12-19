@@ -15,7 +15,7 @@ const isCurrent = (pathname: string, module: ModuleLink) =>
 
 /**
  * Shell navigation. Wide screens: a sidebar with the modules in groups and a menu filter.
- * Narrow screens: a top bar with the current page and a "เมนู" button that opens the same list.
+ * Narrow screens (under 1280px): a top bar with the current page and a "เมนู" button that opens the same list.
  * Sets --shell-nav-height to the height of the top bar (0 when the sidebar is used) for sticky offsets.
  */
 export default function ShellNav() {
@@ -51,9 +51,24 @@ export default function ShellNav() {
     document.querySelector('.shell-panel [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
   }, [pathname]);
 
-  // A new page closes the menu.
+  // A new page closes the menu; if the menu was open, focus moves to the new page.
+  const focusPage = useRef(false);
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on every route change on purpose
-  useEffect(() => { setOpen(false); setFilter(''); }, [pathname]);
+  useEffect(() => {
+    if (focusPage.current) document.getElementById('main-content')?.focus();
+    focusPage.current = false;
+    setOpen(false);
+    setFilter('');
+  }, [pathname]);
+  const pick = () => { focusPage.current = open; setOpen(false); };
+
+  // Widening the window to the sidebar layout closes the phone menu.
+  useEffect(() => {
+    const wide = window.matchMedia('(min-width: 1280px)');
+    const onChange = () => { if (wide.matches) setOpen(false); };
+    wide.addEventListener('change', onChange);
+    return () => wide.removeEventListener('change', onChange);
+  }, []);
 
   useEffect(() => {
     if (!open) return;
@@ -62,9 +77,13 @@ export default function ShellNav() {
     };
     document.addEventListener('keydown', onKey);
     document.body.classList.add('shell-menu-open');
+    // The page behind the open menu cannot be reached by keyboard or screen reader.
+    const main = document.getElementById('main-content');
+    main?.setAttribute('inert', '');
     return () => {
       document.removeEventListener('keydown', onKey);
       document.body.classList.remove('shell-menu-open');
+      main?.removeAttribute('inert');
     };
   }, [open]);
 
@@ -97,7 +116,7 @@ export default function ShellNav() {
           <span className="shell-sr">ค้นหาเมนู</span>
           <input id={`${panelId}-filter`} type="search" placeholder="ค้นหาเมนู" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </label>
-        <Link href="/" className={pathname === '/' ? 'shell-home-link is-current' : 'shell-home-link'} aria-current={pathname === '/' ? 'page' : undefined}>หน้าแรก</Link>
+        <Link href="/" className={pathname === '/' ? 'shell-home-link is-current' : 'shell-home-link'} aria-current={pathname === '/' ? 'page' : undefined} onClick={pick}>หน้าแรก</Link>
         <div className="shell-groups">
           {groups.map((g) => (
             <section key={g.id} className="shell-group" aria-labelledby={`${panelId}-${g.id}`}>
@@ -106,7 +125,7 @@ export default function ShellNav() {
                 {g.modules.map((m) => (
                   <li key={m.id}>
                     {m.migrated ? (
-                      <Link href={m.href} aria-current={isCurrent(pathname, m) ? 'page' : undefined}>{m.label}</Link>
+                      <Link href={m.href} aria-current={isCurrent(pathname, m) ? 'page' : undefined} onClick={pick}>{m.label}</Link>
                     ) : (
                       <a href={m.href} target="_blank" rel="noreferrer">{m.label} <span aria-hidden="true">↗</span><span className="shell-sr"> (เปิดแท็บใหม่)</span></a>
                     )}
@@ -115,7 +134,7 @@ export default function ShellNav() {
               </ul>
             </section>
           ))}
-          {groups.length === 0 && <p className="shell-none">ไม่พบเมนูที่ตรงกับ “{filter}”</p>}
+          <p className="shell-none" role="status">{groups.length === 0 ? `ไม่พบเมนูที่ตรงกับ “${filter}”` : ''}</p>
         </div>
         <form className="shell-logout" action="/api/auth/logout" method="post"><button type="submit">ออกจากระบบ</button></form>
       </div>
