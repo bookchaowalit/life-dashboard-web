@@ -337,7 +337,7 @@ ol.roadmap li.open > a{border-color:var(--ok)}
 .stats dd small{font-size:.9rem;color:var(--muted);font-weight:500}
 
 /* sync status of quiz answers to the learning cell */
-.learn-sync{position:fixed;left:max(12px,env(safe-area-inset-left,0px));bottom:calc(12px + env(safe-area-inset-bottom,0px));margin:0;max-width:min(420px,calc(100vw - 24px));font-size:.8rem;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);z-index:8}
+.learn-sync{position:fixed;left:calc(var(--shell-left,0px) + max(12px,env(safe-area-inset-left,0px)));bottom:calc(12px + env(safe-area-inset-bottom,0px));margin:0;max-width:min(420px,calc(100vw - 24px));font-size:.8rem;padding:6px 12px;border-radius:999px;background:var(--surface);border:1px solid var(--line);color:var(--muted);z-index:8}
 .learn-sync.s-idle{display:none}
 .learn-sync.s-saved{color:var(--ok);border-color:var(--ok)}
 .learn-sync.s-failed{color:var(--key);border-color:var(--key)}
