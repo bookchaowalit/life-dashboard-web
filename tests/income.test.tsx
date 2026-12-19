@@ -19,12 +19,14 @@ title: Income Channels
 | สาย | รหัส INC | เอกสารของสาย | สถานะ | เงินเข้าจริง (บาท, สะสม) | ชั่วโมงสะสม | บาทต่อชั่วโมง |
 |---|---|---|---|---|---|---|
 | งานประจำ | INC-01 | - | มีรายได้ | ดูสมุดบัญชี | - | - |
-| Freelance ไทย (Fastwork) | INC-04, INC-07 | [Income Engine](../plan.md) | มีรายได้ | 50,000 (ตัวอย่าง, ไม่รวมค้างรับ 1,000) | 100 | |
+| Freelance ไทย (ตัวอย่าง) | INC-04, INC-07 | [Income Engine](../plan.md) | มีรายได้ | 50,000 (ตัวอย่าง, ไม่รวมค้างรับ 1,000) | 100 | |
 | Freelance ต่างประเทศ | INC-05 | [Global](../g.md) | มีรายได้ | 120 USD (ตัวอย่าง) | | |
 | สินค้าดิจิทัล | INC-50 | [Playbook](../p.md) | วางแผน | 0 | 20.5 | |
 | Affiliate | INC-73 | [A](../a.md) | วางแผน | 0 | | |
+| คอร์สตัวอย่าง | INC-51 | - | ยังไม่มีรายได้ | 0 | 25 | |
+| งานเขียนตัวอย่าง | INC-52 | - | มีรายได้ | 10 USD | 25 | |
 
-### เงิน Fastwork ปี 2026 แยกตามงาน
+### เงินตัวอย่างปี 2026 แยกตามงาน
 
 | งาน | รหัส INC | บาท |
 |---|---|---:|
@@ -72,11 +74,11 @@ const ACCOUNTS = `# Account Registry
 
 | ACC | แพลตฟอร์ม | CH | เจ้าของ | ประเภท | INC | อีเมล | สถานะ | ค่าใช้จ่าย | รับเงิน | หลักฐาน |
 |---|---|---|---|---|---|---|---|---|---|---|
-| ACC-0001 | Fastwork | CH-0001 | Book | Professional | 04, 07 | หลัก | พร้อมใช้ | ตัวอย่าง | โอนเข้าธนาคาร | บัญชีรายได้ |
-| ACC-0003 | Contra | CH-0007 | Book | Professional | 05 | หลัก | สมัครแล้ว | ไม่หักคอมมิชชัน | Stripe | inbox |
-| ACC-0016 | Google Play Console | - | Book | Developer | 37 | หลัก | \`VERIFY\` (เห็นแค่เมล) | 25 USD | \`VERIFY\` | inbox |
-| ACC-0029 | Patchstack | CH-0005 | Book | Researcher | 111 | .work | ต้องเปิด | ฟรี; หนึ่งคนหนึ่งบัญชี | PayPal 50–499 USD | ตรวจเว็บ |
-| ACC-0038 | JobsDB | - | Book | Personal | 01, 03 | หลัก | ต้องเปิด \`VERIFY\` (อาจมีแล้ว) | ฟรี | - | - |
+| ACC-9001 | Example Market | CH-9001 | Owner | Professional | 04, 07 | หลัก | พร้อมใช้ | ตัวอย่าง | โอนเข้าธนาคาร | ตัวอย่าง |
+| ACC-9002 | Sample Gigs | CH-9002 | Owner | Professional | 05 | หลัก | สมัครแล้ว | ฟรี | บัตรตัวอย่าง | ตัวอย่าง |
+| ACC-9003 | Demo App Store | - | Owner | Developer | 37 | หลัก | \`VERIFY\` (ตัวอย่าง) | 10 USD | \`VERIFY\` | ตัวอย่าง |
+| ACC-9004 | Mock Bounty | CH-9003 | Owner | Researcher | 111 | .work | ต้องเปิด | ฟรี | โอน 50–499 USD | ตัวอย่าง |
+| ACC-9005 | Test Job Board | - | Owner | Personal | 01, 03 | หลัก | ต้องเปิด \`VERIFY\` (อาจมีแล้ว) | ฟรี | - | - |
 
 ## สรุปจำนวน
 
@@ -88,13 +90,15 @@ const ACCOUNTS = `# Account Registry
 describe('income parsing', () => {
   it('reads every lane with money, hours and the review flag', () => {
     const lanes = parseChannels(CHANNELS);
-    expect(lanes.map((lane) => lane.name)).toEqual(['งานประจำ', 'Freelance ไทย (Fastwork)', 'Freelance ต่างประเทศ', 'สินค้าดิจิทัล', 'Affiliate']);
-    const [job, fastwork, upwork, digital, affiliate] = lanes;
+    expect(lanes.map((lane) => lane.name)).toEqual(['งานประจำ', 'Freelance ไทย (ตัวอย่าง)', 'Freelance ต่างประเทศ', 'สินค้าดิจิทัล', 'Affiliate', 'คอร์สตัวอย่าง', 'งานเขียนตัวอย่าง']);
+    const [job, fastwork, upwork, digital, affiliate, course, writing] = lanes;
     expect(job).toMatchObject({ paid: null, earning: true });
     expect(fastwork).toMatchObject({ codes: ['INC-04', 'INC-07'], paid: 50000, currency: 'บาท', hours: 100, perHour: 500, needsReview: false });
     expect(upwork).toMatchObject({ paid: 120, currency: 'USD', hours: null, perHour: null });
     expect(digital).toMatchObject({ paid: 0, hours: 20.5, needsReview: true });
     expect(affiliate.needsReview).toBe(false);
+    expect(course).toMatchObject({ earning: false, needsReview: true });
+    expect(writing).toMatchObject({ earning: true, perHour: 0.4 });
   });
 
   it('reads catalog groups and statuses, skipping non-catalog tables', () => {
@@ -111,9 +115,9 @@ describe('income parsing', () => {
   it('reads accounts by state and never keeps the email column', () => {
     const accounts = parseAccounts(ACCOUNTS);
     expect(accounts.map((a) => [a.id, a.state])).toEqual([
-      ['ACC-0001', 'ready'], ['ACC-0003', 'signed_up'], ['ACC-0016', 'unsure'], ['ACC-0029', 'to_open'], ['ACC-0038', 'unsure'],
+      ['ACC-9001', 'ready'], ['ACC-9002', 'signed_up'], ['ACC-9003', 'unsure'], ['ACC-9004', 'to_open'], ['ACC-9005', 'unsure'],
     ]);
-    expect(accounts[3]).toMatchObject({ platform: 'Patchstack', kind: 'Researcher', codes: '111', payout: 'PayPal 50–499 USD' });
+    expect(accounts[3]).toMatchObject({ platform: 'Mock Bounty', kind: 'Researcher', codes: '111', payout: 'โอน 50–499 USD' });
     expect(JSON.stringify(accounts)).not.toContain('.work');
     expect(buildView(CHANNELS, CATALOG, null, ACCOUNTS).accountCounts).toEqual({ to_open: 1, unsure: 2, signed_up: 1, ready: 1, other: 0 });
   });
@@ -130,18 +134,19 @@ describe('income view', () => {
     expect(html).toContain('INC-50 Digital Templates');
     expect(html).not.toContain('INC-02 งานพาร์ตไทม์');
     expect(html).toContain('ยังไม่ได้บันทึกชั่วโมงของ 1 สายที่ยังไม่ได้เงิน (Affiliate)');
-    expect(html).toContain('<span>สายที่ได้เงินแล้ว</span><strong>3</strong>');
+    expect(html).toContain('<span>สายที่ได้เงินแล้ว</span><strong>4</strong>');
+    expect(html).toContain('<td>0.4 USD</td>');
     expect(html).toContain('อ่านรายการบัญชีไม่ได้ในตอนนี้');
   });
 
   it('lists accounts to open and the ones to check', () => {
     const html = renderToStaticMarkup(<IncomeView data={buildView(CHANNELS, CATALOG, null, ACCOUNTS)} filter="all" />);
     expect(html).toContain('พร้อมใช้ 1 · สมัครแล้ว 1 · ยังไม่แน่ใจ 2 · ต้องเปิด 1');
-    expect(html).toContain('<b>Patchstack</b>');
-    expect(html).toContain('รับเงิน: PayPal 50–499 USD');
+    expect(html).toContain('<b>Mock Bounty</b>');
+    expect(html).toContain('รับเงิน: โอน 50–499 USD');
     expect(html).not.toContain('รับเงิน: -');
     expect(html).toContain('ยังไม่แน่ใจว่าใช้งานได้');
-    expect(html).toContain('<b>Google Play Console</b>');
+    expect(html).toContain('<b>Demo App Store</b>');
   });
 
   it('is listed in the money menu group', () => {
@@ -175,7 +180,7 @@ describe('loadIncome', () => {
     };
     const result = await loadIncome(session, await env(), fake);
     expect(seen.sort()).toEqual([ACCOUNTS_PATH, CATALOG_PATH, CHANNELS_PATH].sort());
-    expect(result.ok && result.data.lanes.length).toBe(5);
+    expect(result.ok && result.data.lanes.length).toBe(7);
     expect(result.ok && result.data.accounts.length).toBe(5);
     expect(result.ok && result.data.updatedAt).toBe('2026-12-17T11:27:55Z');
   });
@@ -188,7 +193,7 @@ describe('loadIncome', () => {
       return new Response(JSON.stringify({ document: { content, encoding: 'utf-8' } }), { status: 200 });
     };
     const result = await loadIncome(session, await env(), partial);
-    expect(result.ok && result.data.lanes.length).toBe(5);
+    expect(result.ok && result.data.lanes.length).toBe(7);
     expect(result.ok && result.data.accounts).toEqual([]);
   });
 

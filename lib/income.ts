@@ -95,8 +95,8 @@ export function parseChannels(markdown: string): Lane[] {
     const paid = firstNumber(paidText);
     const hours = firstNumber(hoursText);
     const currency = /USD|\$/i.test(paidText) ? 'USD' as const : 'บาท' as const;
-    const perHour = paid !== null && hours ? Math.round(paid / hours) : null;
-    const earning = Boolean(paid) || /มีรายได้/.test(status);
+    const perHour = paid !== null && hours ? paid / hours : null; // rounded only when shown
+    const earning = Boolean(paid) || /(?<!ไม่)มีรายได้/.test(status); // not "ยังไม่มีรายได้"
     return {
       name, status, paidText, paid, currency, hours, perHour, earning,
       codes: codes.split(/[,\s]+/).filter((code) => /^INC-\d+$/.test(code)),

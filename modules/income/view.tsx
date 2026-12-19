@@ -60,7 +60,7 @@ export default function IncomeViewComponent({ data, filter }: { data: IncomeView
                   <td>{lane.paid !== null ? `${number(lane.paid)} ${lane.currency}` : (lane.paidText || '—')}
                     {lane.paid !== null && lane.paidText.includes('(') && <><br /><small>{lane.paidText.slice(lane.paidText.indexOf('('))}</small></>}</td>
                   <td>{lane.hours !== null ? number(lane.hours) : '—'}</td>
-                  <td>{lane.perHour !== null ? `${number(lane.perHour)} ${lane.currency}` : '—'}</td>
+                  <td>{lane.perHour !== null ? `${lane.perHour.toLocaleString('th-TH', { maximumFractionDigits: 2 })} ${lane.currency}` : '—'}</td>
                 </tr>
               ))}
             </tbody>
