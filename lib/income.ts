@@ -1,0 +1,165 @@
+/**
+ * Income lanes and the 140-type income catalog, read from the owner's knowledge store.
+ *
+ * The source of truth is two Markdown documents in space `knowledge-base`
+ * (`opportunities/inventory/INCOME-CHANNELS.md` and `INCOME-CATALOG.md`); this module
+ * only reads them with the same short-lived `knowledge:read` service token the
+ * /knowledge page uses, and parses their tables. It never writes.
+ */
+import { serviceAuthorization, type OwnerSession } from './auth';
+import { BACKENDS, resolveOrigin } from './backends';
+import type { CellErrorCode, Env, FetchLike } from './cells/core';
+
+export const SPACE = 'knowledge-base';
+export const CHANNELS_PATH = 'opportunities/inventory/INCOME-CHANNELS.md';
+export const CATALOG_PATH = 'opportunities/inventory/INCOME-CATALOG.md';
+/** A lane past this many hours with no money is raised in weekly planning. */
+export const REVIEW_HOURS = 20;
+
+export interface Lane {
+  name: string;
+  codes: string[];
+  status: string;
+  /** The money cell as written (keeps notes like "ไม่รวมค้างรับ"). */
+  paidText: string;
+  /** First amount in the money cell, or null when it holds no number. */
+  paid: number | null;
+  currency: 'บาท' | 'USD';
+  hours: number | null;
+  perHour: number | null;
+  /** Money has come in: an amount above zero, or the lane is marked "มีรายได้". */
+  earning: boolean;
+  /** Hours past REVIEW_HOURS and no money yet. */
+  needsReview: boolean;
+}
+
+export type CatalogStatus = 'active' | 'planned' | 'unseen';
+export interface CatalogItem { id: string; name: string; status: CatalogStatus; lane: string }
+export interface CatalogGroup { title: string; items: CatalogItem[] }
+
+export interface IncomeView {
+  lanes: Lane[];
+  groups: CatalogGroup[];
+  counts: Record<CatalogStatus, number> & { total: number };
+  updatedAt: string | null;
+}
+
+export type IncomeLoaded = { ok: true; data: IncomeView } | { ok: false; code: CellErrorCode; cell: string };
+
+/** Cells of each Markdown table row under the heading that starts with `heading`. */
+function tableRows(markdown: string, heading: RegExp): string[][] {
+  const lines = markdown.split('\n');
+  const start = lines.findIndex((line) => heading.test(line));
+  if (start === -1) return [];
+  const rows: string[][] = [];
+  let seenTable = false;
+  for (const line of lines.slice(start + 1)) {
+    const trimmed = line.trim();
+    if (trimmed.startsWith('#')) break;
+    if (!trimmed.startsWith('|')) { if (seenTable) break; continue; }
+    seenTable = true;
+    const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    if (cells.every((cell) => /^:?-+:?$/.test(cell))) continue;
+    rows.push(cells);
+  }
+  return rows.slice(1); // drop the header row
+}
+
+/** "[Label](link)" → "Label"; backticks removed. */
+const plain = (cell: string) => cell.replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/`/g, '').trim();
+
+function firstNumber(cell: string): number | null {
+  const match = /\d[\d,]*(?:\.\d+)?/.exec(cell);
+  if (!match) return null;
+  const value = Number(match[0].replace(/,/g, ''));
+  return Number.isFinite(value) ? value : null;
+}
+
+export function parseChannels(markdown: string): Lane[] {
+  return tableRows(markdown, /^##\s+ทุกสาย/).filter((cells) => cells.length >= 7 && cells[0]).map((cells) => {
+    const [name, codes, , status, paidText, hoursText] = cells.map(plain);
+    const paid = firstNumber(paidText);
+    const hours = firstNumber(hoursText);
+    const currency = /USD|\$/i.test(paidText) ? 'USD' as const : 'บาท' as const;
+    const perHour = paid !== null && hours ? Math.round(paid / hours) : null;
+    const earning = Boolean(paid) || /มีรายได้/.test(status);
+    return {
+      name, status, paidText, paid, currency, hours, perHour, earning,
+      codes: codes.split(/[,\s]+/).filter((code) => /^INC-\d+$/.test(code)),
+      needsReview: (hours ?? 0) > REVIEW_HOURS && !earning,
+    };
+  });
+}
+
+const CATALOG_STATUS: Record<string, CatalogStatus> = { 'ทำอยู่': 'active', 'วางแผน': 'planned' };
+
+export function parseCatalog(markdown: string): CatalogGroup[] {
+  const groups: CatalogGroup[] = [];
+  for (const match of markdown.matchAll(/^##\s+(\d+\.\s+.+)$/gm)) {
+    const title = match[1].trim();
+    const heading = new RegExp(`^##\\s+${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
+    const items = tableRows(markdown, heading)
+      .filter((cells) => /^INC-\d+$/.test(cells[0] ?? ''))
+      .map(([id, name, status = '', lane = '']) => ({
+        id, name: plain(name), status: CATALOG_STATUS[plain(status)] ?? 'unseen', lane: plain(lane),
+      }));
+    if (items.length) groups.push({ title, items });
+  }
+  return groups;
+}
+
+export function buildView(channels: string, catalog: string, updatedAt: string | null = null): IncomeView {
+  const groups = parseCatalog(catalog);
+  const items = groups.flatMap((group) => group.items);
+  const count = (status: CatalogStatus) => items.filter((item) => item.status === status).length;
+  return {
+    lanes: parseChannels(channels),
+    groups,
+    counts: { active: count('active'), planned: count('planned'), unseen: count('unseen'), total: items.length },
+    updatedAt,
+  };
+}
+
+type StoreDocument = { content?: unknown; encoding?: unknown; updated_at?: unknown };
+
+function codeFor(status: number): CellErrorCode {
+  if (status === 401 || status === 403) return 'unauthorized';
+  if (status === 404) return 'not_found';
+  if (status === 400 || status === 422) return 'invalid';
+  return 'upstream';
+}
+
+export async function loadIncome(session: OwnerSession, env: Env, fetchImpl: FetchLike = fetch): Promise<IncomeLoaded> {
+  const backend = BACKENDS.knowledge;
+  const fail = (code: CellErrorCode): IncomeLoaded => ({ ok: false, code, cell: backend.label });
+  const origin = resolveOrigin(backend, env);
+  if (!origin.ok) return fail('not_configured');
+  const read = async (path: string): Promise<StoreDocument> => {
+    // A fresh token per request: each one is single-use (jti) and lives at most two minutes.
+    const authorization = await serviceAuthorization('knowledge', session, env);
+    if (!authorization) throw Object.assign(new Error('service auth'), { code: 'not_configured' as CellErrorCode });
+    const query = new URLSearchParams({ space: SPACE, path });
+    let response: Response;
+    try {
+      response = await fetchImpl(`${origin.origin}/api/v1/store/document?${query}`, {
+        headers: { Accept: 'application/json', Authorization: authorization },
+        cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(backend.timeoutMs),
+      });
+    } catch {
+      throw Object.assign(new Error('unreachable'), { code: 'unreachable' as CellErrorCode });
+    }
+    if (!response.ok) throw Object.assign(new Error('status'), { code: codeFor(response.status) });
+    const body = (await response.json()) as { document?: StoreDocument };
+    if (!body.document || typeof body.document.content !== 'string' || body.document.encoding !== 'utf-8') {
+      throw Object.assign(new Error('shape'), { code: 'upstream' as CellErrorCode });
+    }
+    return body.document;
+  };
+  try {
+    const [channels, catalog] = await Promise.all([read(CHANNELS_PATH), read(CATALOG_PATH)]);
+    const updated = [channels.updated_at, catalog.updated_at].filter((v): v is string => typeof v === 'string').sort().pop() ?? null;
+    return { ok: true, data: buildView(String(channels.content), String(catalog.content), updated) };
+  } catch (error) {
+    return fail((error as { code?: CellErrorCode }).code ?? 'upstream');
+  }
+}
