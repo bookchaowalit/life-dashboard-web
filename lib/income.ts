@@ -46,6 +46,10 @@ export interface IncomeView {
 
 export type IncomeLoaded = { ok: true; data: IncomeView } | { ok: false; code: CellErrorCode; cell: string };
 
+function splitRow(line: string): string[] {
+  return line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+}
+
 /** Cells of each Markdown table row under the heading that starts with `heading`. */
 function tableRows(markdown: string, heading: RegExp): string[][] {
   const lines = markdown.split('\n');
@@ -58,7 +62,7 @@ function tableRows(markdown: string, heading: RegExp): string[][] {
     if (trimmed.startsWith('#')) break;
     if (!trimmed.startsWith('|')) { if (seenTable) break; continue; }
     seenTable = true;
-    const cells = trimmed.replace(/^\|/, '').replace(/\|$/, '').split('|').map((cell) => cell.trim());
+    const cells = splitRow(trimmed);
     if (cells.every((cell) => /^:?-+:?$/.test(cell))) continue;
     rows.push(cells);
   }
@@ -95,17 +99,21 @@ const CATALOG_STATUS: Record<string, CatalogStatus> = { 'ทำอยู่': 'a
 
 export function parseCatalog(markdown: string): CatalogGroup[] {
   const groups: CatalogGroup[] = [];
-  for (const match of markdown.matchAll(/^##\s+(\d+\.\s+.+)$/gm)) {
-    const title = match[1].trim();
-    const heading = new RegExp(`^##\\s+${title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*$`);
-    const items = tableRows(markdown, heading)
-      .filter((cells) => /^INC-\d+$/.test(cells[0] ?? ''))
-      .map(([id, name, status = '', lane = '']) => ({
-        id, name: plain(name), status: CATALOG_STATUS[plain(status)] ?? 'unseen', lane: plain(lane),
-      }));
-    if (items.length) groups.push({ title, items });
+  let current: CatalogGroup | null = null;
+  for (const line of markdown.split('\n')) {
+    const heading = /^##\s+(.+?)\s*$/.exec(line);
+    if (heading) {
+      // Only numbered group headings ("## 1. ...") hold catalog rows.
+      current = /^\d+\.\s/.test(heading[1]) ? { title: heading[1], items: [] } : null;
+      if (current) groups.push(current);
+      continue;
+    }
+    if (!current || !line.trim().startsWith('|')) continue;
+    const [id = '', name = '', status = '', lane = ''] = splitRow(line);
+    if (!/^INC-\d+$/.test(id)) continue;
+    current.items.push({ id, name: plain(name), status: CATALOG_STATUS[plain(status)] ?? 'unseen', lane: plain(lane) });
   }
-  return groups;
+  return groups.filter((group) => group.items.length);
 }
 
 export function buildView(channels: string, catalog: string, updatedAt: string | null = null): IncomeView {
