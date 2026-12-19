@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import type { FetchLike } from '../lib/cells/core';
-import { buildView, CATALOG_PATH, CHANNELS_PATH, loadIncome, parseCatalog, parseChannels } from '../lib/income';
+import { ACCOUNTS_PATH, buildView, CATALOG_PATH, CHANNELS_PATH, loadIncome, parseAccounts, parseCatalog, parseChannels } from '../lib/income';
 import { NAV_GROUPS } from '../lib/nav-groups';
 import { VISIBLE_MODULES } from '../lib/modules';
 import IncomeView from '../modules/income/view';
@@ -60,6 +60,31 @@ const CATALOG = `# Income Catalog
 | 1. Employment & Contract | 9 | 4 | 0 |
 `;
 
+const ACCOUNTS = `# Account Registry
+
+## ประเภทบัญชี
+
+| ประเภท | ใช้ทำอะไร |
+|---|---|
+| Personal | สมัครงาน |
+
+## บัญชีทั้งหมด
+
+| ACC | แพลตฟอร์ม | CH | เจ้าของ | ประเภท | INC | อีเมล | สถานะ | ค่าใช้จ่าย | รับเงิน | หลักฐาน |
+|---|---|---|---|---|---|---|---|---|---|---|
+| ACC-0001 | Fastwork | CH-0001 | Book | Professional | 04, 07 | หลัก | พร้อมใช้ | ราว 17% | โอนเข้าธนาคาร | บัญชีรายได้ |
+| ACC-0003 | Contra | CH-0007 | Book | Professional | 05 | หลัก | สมัครแล้ว | ไม่หักคอมมิชชัน | Stripe | inbox |
+| ACC-0016 | Google Play Console | - | Book | Developer | 37 | หลัก | \`VERIFY\` (เห็นแค่เมล) | 25 USD | \`VERIFY\` | inbox |
+| ACC-0029 | Patchstack | CH-0005 | Book | Researcher | 111 | .work | ต้องเปิด | ฟรี; หนึ่งคนหนึ่งบัญชี | PayPal 50–499 USD | ตรวจเว็บ |
+| ACC-0038 | JobsDB | - | Book | Personal | 01, 03 | หลัก | ต้องเปิด \`VERIFY\` (อาจมีแล้ว) | ฟรี | - | - |
+
+## สรุปจำนวน
+
+| | จำนวน |
+|---|---|
+| มีอยู่แล้ว | 26 บัญชี |
+`;
+
 describe('income parsing', () => {
   it('reads every lane with money, hours and the review flag', () => {
     const lanes = parseChannels(CHANNELS);
@@ -82,6 +107,16 @@ describe('income parsing', () => {
     expect(groups[1].items[1].lane).toBe('opportunities/business/licensing-ip/');
     expect(buildView(CHANNELS, CATALOG).counts).toEqual({ active: 1, planned: 2, unseen: 1, total: 4 });
   });
+
+  it('reads accounts by state and never keeps the email column', () => {
+    const accounts = parseAccounts(ACCOUNTS);
+    expect(accounts.map((a) => [a.id, a.state])).toEqual([
+      ['ACC-0001', 'ready'], ['ACC-0003', 'signed_up'], ['ACC-0016', 'unsure'], ['ACC-0029', 'to_open'], ['ACC-0038', 'to_open'],
+    ]);
+    expect(accounts[3]).toMatchObject({ platform: 'Patchstack', kind: 'Researcher', codes: '111', payout: 'PayPal 50–499 USD' });
+    expect(JSON.stringify(accounts)).not.toContain('.work');
+    expect(buildView(CHANNELS, CATALOG, null, ACCOUNTS).accountCounts).toEqual({ to_open: 2, unsure: 1, signed_up: 1, ready: 1, other: 0 });
+  });
 });
 
 describe('income view', () => {
@@ -95,6 +130,17 @@ describe('income view', () => {
     expect(html).not.toContain('INC-02 งานพาร์ตไทม์');
     expect(html).toContain('ยังไม่ได้บันทึกชั่วโมงของ 1 สายที่ยังไม่ได้เงิน (Affiliate)');
     expect(html).toContain('<span>สายที่ได้เงินแล้ว</span><strong>3</strong>');
+    expect(html).toContain('อ่านรายการบัญชีไม่ได้ในตอนนี้');
+  });
+
+  it('lists accounts to open and the ones to check', () => {
+    const html = renderToStaticMarkup(<IncomeView data={buildView(CHANNELS, CATALOG, null, ACCOUNTS)} filter="all" />);
+    expect(html).toContain('พร้อมใช้ 1 · สมัครแล้ว 1 · ยังไม่แน่ใจ 1 · ต้องเปิด 2');
+    expect(html).toContain('<b>Patchstack</b>');
+    expect(html).toContain('รับเงิน: PayPal 50–499 USD');
+    expect(html).not.toContain('รับเงิน: -');
+    expect(html).toContain('ยังไม่แน่ใจว่าใช้งานได้');
+    expect(html).toContain('<b>Google Play Console</b>');
   });
 
   it('is listed in the money menu group', () => {
@@ -122,13 +168,27 @@ describe('loadIncome', () => {
       expect(url.pathname).toBe('/api/v1/store/document');
       expect(url.searchParams.get('space')).toBe('knowledge-base');
       expect(String(((init?.headers ?? {}) as Record<string, string>).Authorization)).toMatch(/^Bearer /);
-      const content = url.searchParams.get('path') === CHANNELS_PATH ? CHANNELS : CATALOG;
+      const path = url.searchParams.get('path');
+      const content = path === CHANNELS_PATH ? CHANNELS : path === ACCOUNTS_PATH ? ACCOUNTS : CATALOG;
       return new Response(JSON.stringify({ document: { content, encoding: 'utf-8', updated_at: '2026-12-17T11:27:55Z' } }), { status: 200 });
     };
     const result = await loadIncome(session, await env(), fake);
-    expect(seen.sort()).toEqual([CATALOG_PATH, CHANNELS_PATH].sort());
+    expect(seen.sort()).toEqual([ACCOUNTS_PATH, CATALOG_PATH, CHANNELS_PATH].sort());
     expect(result.ok && result.data.lanes.length).toBe(5);
+    expect(result.ok && result.data.accounts.length).toBe(5);
     expect(result.ok && result.data.updatedAt).toBe('2026-12-17T11:27:55Z');
+  });
+
+  it('still shows lanes when only the account list cannot be read', async () => {
+    const partial: FetchLike = async (input) => {
+      const path = new URL(String(input)).searchParams.get('path');
+      if (path === ACCOUNTS_PATH) return new Response('{}', { status: 404 });
+      const content = path === CHANNELS_PATH ? CHANNELS : CATALOG;
+      return new Response(JSON.stringify({ document: { content, encoding: 'utf-8' } }), { status: 200 });
+    };
+    const result = await loadIncome(session, await env(), partial);
+    expect(result.ok && result.data.lanes.length).toBe(5);
+    expect(result.ok && result.data.accounts).toEqual([]);
   });
 
   it('turns failures into the unavailable state instead of throwing', async () => {

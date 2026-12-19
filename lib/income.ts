@@ -37,10 +37,20 @@ export type CatalogStatus = 'active' | 'planned' | 'unseen';
 export interface CatalogItem { id: string; name: string; status: CatalogStatus; lane: string }
 export interface CatalogGroup { title: string; items: CatalogItem[] }
 
+export const ACCOUNTS_PATH = 'opportunities/inventory/ACCOUNT-REGISTRY.md';
+
+/** to_open: "ต้องเปิด"; unsure: marked VERIFY; signed_up: "สมัครแล้ว"; ready: "พร้อมใช้"; other: พัก / ปิด. */
+export type AccountState = 'to_open' | 'unsure' | 'signed_up' | 'ready' | 'other';
+export interface Account {
+  id: string; platform: string; kind: string; codes: string; status: string; state: AccountState; cost: string; payout: string;
+}
+
 export interface IncomeView {
   lanes: Lane[];
   groups: CatalogGroup[];
   counts: Record<CatalogStatus, number> & { total: number };
+  accounts: Account[];
+  accountCounts: Record<AccountState, number>;
   updatedAt: string | null;
 }
 
@@ -116,14 +126,36 @@ export function parseCatalog(markdown: string): CatalogGroup[] {
   return groups.filter((group) => group.items.length);
 }
 
-export function buildView(channels: string, catalog: string, updatedAt: string | null = null): IncomeView {
+function accountState(status: string): AccountState {
+  if (status.startsWith('ต้องเปิด')) return 'to_open';
+  if (/VERIFY/.test(status)) return 'unsure';
+  if (status.startsWith('สมัครแล้ว')) return 'signed_up';
+  if (status.startsWith('พร้อมใช้')) return 'ready';
+  return 'other';
+}
+
+/** Rows of the "บัญชีทั้งหมด" table. The email column is left out on purpose. */
+export function parseAccounts(markdown: string): Account[] {
+  return tableRows(markdown, /^##\s+บัญชีทั้งหมด/)
+    .filter((cells) => cells.length >= 11 && /^ACC-\d+$/.test(cells[0]))
+    .map((cells) => {
+      const [id, platform, , , kind, codes, , status, cost, payout] = cells.map(plain);
+      return { id, platform, kind, codes, status, state: accountState(status), cost, payout };
+    });
+}
+
+export function buildView(channels: string, catalog: string, updatedAt: string | null = null, accountsDoc: string | null = null): IncomeView {
   const groups = parseCatalog(catalog);
   const items = groups.flatMap((group) => group.items);
   const count = (status: CatalogStatus) => items.filter((item) => item.status === status).length;
+  const accounts = accountsDoc ? parseAccounts(accountsDoc) : [];
+  const accountCount = (state: AccountState) => accounts.filter((account) => account.state === state).length;
   return {
     lanes: parseChannels(channels),
     groups,
     counts: { active: count('active'), planned: count('planned'), unseen: count('unseen'), total: items.length },
+    accounts,
+    accountCounts: { to_open: accountCount('to_open'), unsure: accountCount('unsure'), signed_up: accountCount('signed_up'), ready: accountCount('ready'), other: accountCount('other') },
     updatedAt,
   };
 }
@@ -164,9 +196,12 @@ export async function loadIncome(session: OwnerSession, env: Env, fetchImpl: Fet
     return body.document;
   };
   try {
-    const [channels, catalog] = await Promise.all([read(CHANNELS_PATH), read(CATALOG_PATH)]);
+    // The account list is extra: if it cannot be read, the lanes and catalog still show.
+    const [channels, catalog, accounts] = await Promise.all([
+      read(CHANNELS_PATH), read(CATALOG_PATH), read(ACCOUNTS_PATH).catch(() => null),
+    ]);
     const updated = [channels.updated_at, catalog.updated_at].filter((v): v is string => typeof v === 'string').sort().pop() ?? null;
-    return { ok: true, data: buildView(String(channels.content), String(catalog.content), updated) };
+    return { ok: true, data: buildView(String(channels.content), String(catalog.content), updated, accounts ? String(accounts.content) : null) };
   } catch (error) {
     return fail((error as { code?: CellErrorCode }).code ?? 'upstream');
   }

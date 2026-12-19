@@ -12,6 +12,8 @@ export default function IncomeViewComponent({ data, filter }: { data: IncomeView
   const earning = data.lanes.filter((lane) => lane.earning);
   const review = data.lanes.filter((lane) => lane.needsReview);
   const noHours = data.lanes.filter((lane) => lane.hours === null && !lane.earning);
+  const toOpen = data.accounts.filter((account) => account.state === 'to_open');
+  const unsure = data.accounts.filter((account) => account.state === 'unsure');
   const groups = data.groups
     .map((group) => ({ ...group, items: filter === 'all' ? group.items : group.items.filter((item) => item.status === filter) }))
     .filter((group) => group.items.length);
@@ -64,6 +66,45 @@ export default function IncomeViewComponent({ data, filter }: { data: IncomeView
             </tbody>
           </table>
         </div>
+      </section>
+
+      <section className="cells-section">
+        <h2>บัญชีที่ใช้หาเงิน<small>
+          {data.accounts.length
+            ? `พร้อมใช้ ${data.accountCounts.ready} · สมัครแล้ว ${data.accountCounts.signed_up} · ยังไม่แน่ใจ ${data.accountCounts.unsure} · ต้องเปิด ${data.accountCounts.to_open}`
+            : 'อ่านรายการบัญชีไม่ได้ในตอนนี้'}
+        </small></h2>
+        {toOpen.length > 0 && (
+          <ul className="cells-list">
+            {toOpen.map((account) => (
+              <li className="cells-row" key={account.id}>
+                <div className="cells-row-main"><b>{account.platform}</b>
+                  <span className="cells-meta">
+                    <span>{account.kind}</span>{account.codes && <span>INC {account.codes}</span>}
+                    {account.cost && account.cost !== '-' && <span>ค่าใช้จ่าย: {account.cost}</span>}
+                    {account.payout && account.payout !== '-' && <span>รับเงิน: {account.payout}</span>}
+                  </span>
+                </div>
+                <span className="cells-pill st-in_progress">ต้องเปิด</span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {unsure.length > 0 && (
+          <details>
+            <summary><b>ยังไม่แน่ใจว่าใช้งานได้</b> <small>({unsure.length}, เห็นแค่เมลสมัครหรือยังไม่ได้ตรวจ)</small></summary>
+            <ul className="cells-list">
+              {unsure.map((account) => (
+                <li className="cells-row" key={account.id}>
+                  <div className="cells-row-main"><b>{account.platform}</b>
+                    <span className="cells-meta"><span>{account.kind}</span><span>{account.status.replace(/`/g, '')}</span></span>
+                  </div>
+                  <span className="cells-pill st-todo">ตรวจ</span>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
       </section>
 
       <section className="cells-section">
