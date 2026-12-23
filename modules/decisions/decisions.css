@@ -1,0 +1,39 @@
+/* Questions for the owner: options side by side with aligned rows, one under another on a phone. */
+.m-cells .question-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.m-cells .question-list a { display: grid; gap: 4px; min-height: 44px; padding: 14px 16px; border: 1px solid #1d211f; border-radius: 8px; background: #fff; text-decoration: none; }
+.m-cells .question-list a:hover { background: #f1f6df; }
+.m-cells .question-list a:focus-visible { outline: 2px solid #1d211f; outline-offset: 2px; }
+.m-cells .question-list span { color: #3d423f; font-size: 14px; }
+.m-cells .question-list small { color: #6e6e67; font-size: 12px; }
+.m-cells .question-why { max-width: 70ch; margin: 8px 0; }
+.m-cells .question-best { max-width: 70ch; margin: 16px 0; padding: 12px 16px; border-radius: 8px; background: #eaf5c9; }
+.m-cells .question-sources { margin-top: 28px; }
+.m-cells .question-sources ul { margin: 0; padding-left: 20px; font-size: 14px; overflow-wrap: anywhere; }
+.m-cells .question-sources li { padding: 4px 0; }
+.m-cells .chooser { margin-top: 16px; }
+.m-cells .chooser fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+.m-cells .chooser legend { padding: 0; margin-bottom: 10px; font-size: 1.1rem; font-weight: 700; }
+.m-cells .choices { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px; }
+.m-cells .choice { display: grid; align-content: start; gap: 10px; padding: 16px; border: 1px solid #b9bbb0; border-radius: 8px; background: #fff; font-size: 14px; cursor: pointer; overflow-wrap: anywhere; }
+.m-cells .choices .choice { grid-row: span var(--rows); grid-template-rows: subgrid; }
+.m-cells .choice:hover { border-color: #1d211f; }
+.m-cells .choice.is-on { border-color: #1d211f; box-shadow: 0 0 0 2px #1d211f; background: #fbfdf3; }
+.m-cells .choice:has(input:focus-visible) { outline: 2px solid #1d211f; outline-offset: 4px; }
+.m-cells .choice-head { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 4px 10px; font-size: 16px; line-height: 1.45; }
+.m-cells .choice-head strong { flex: 1 1 60%; }
+.m-cells .choice-head input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: #1d211f; }
+.m-cells .choice-best { padding: 1px 10px; border-radius: 999px; background: #c8f25b; font-size: 12px; font-weight: 600; line-height: 1.7; }
+.m-cells .choice-summary { color: #3d423f; }
+.m-cells .choice-cell { padding-top: 8px; border-top: 1px solid #e6e7df; }
+.m-cells .choice-cell small { display: block; color: #62665f; font-size: 12px; }
+.m-cells .choice-points b { font-size: 12px; color: #62665f; font-weight: 400; }
+.m-cells .choice-points ul { margin: 0; padding: 0; list-style: none; }
+.m-cells .choice-points li { display: flex; gap: 8px; }
+.m-cells .choice-none { margin-top: 12px; }
+.m-cells .choice-note { display: grid; gap: 6px; margin: 16px 0; font-size: 14px; }
+.m-cells .choice-note textarea { width: 100%; padding: 10px 12px; border: 1px solid #8a8d83; border-radius: 6px; background: #fff; color: inherit; font: inherit; font-size: 16px; }
+.m-cells .choice-note textarea:focus-visible { outline: 2px solid #1d211f; outline-offset: 2px; }
+.m-cells .choice-send { position: sticky; bottom: 0; padding: 12px 0; background: #f7f7f4; }
+.m-cells .choice-send button { width: 100%; min-height: 48px; padding: 8px 16px; font-size: 16px; font-weight: 600; }
+.m-cells .choice-send button:disabled { cursor: default; }
+.m-cells .choice-send p { margin: 8px 0 0; color: #a53327; }
