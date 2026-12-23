@@ -9,6 +9,8 @@ import './decisions.css';
 const OUTCOME: Record<string, string> = {
   queued: 'รอส่งกลับไปที่งาน', executed: 'ส่งกลับไปที่งานแล้ว', failed: 'งานเปลี่ยนไปก่อน คำตอบนี้จึงไม่ถูกใช้',
 };
+const REPLIED: Record<string, string> = { queued: 'รอส่งให้ AI ที่ถาม', executed: 'ส่งคำตอบให้ AI ที่ถามแล้ว', failed: 'ส่งคำตอบไม่สำเร็จ' };
+const outcome = (d: CellRecord): string | undefined => (taskNumber(d) ? OUTCOME : REPLIED)[d.action_status];
 const taskNumber = (d: CellRecord) => /^task:(\d+)$/.exec(String(d.source_ref ?? ''))?.[1];
 const from = (d: CellRecord, c: Comparison) => [c.askedBy, taskNumber(d) && `งาน #${taskNumber(d)}`].filter(Boolean).join(' · ');
 
@@ -43,7 +45,7 @@ export function QuestionQueue({ items }: { items: CellRecord[] }) {
         <section className="cells-section" aria-label="ตอบไปล่าสุด">
           <h2>ตอบไปล่าสุด</h2>
           <ul className="cells-list compact">
-            {answered.map((d) => <li key={d.id}><Link href={`/decisions/${d.id}`}>{d.title}</Link> · {OUTCOME[d.action_status] ?? d.action_status}</li>)}
+            {answered.map((d) => <li key={d.id}><Link href={`/decisions/${d.id}`}>{d.title}</Link> · {outcome(d) ?? d.action_status}</li>)}
           </ul>
         </section>
       )}
@@ -81,7 +83,7 @@ export function QuestionView({ data, next }: { data: DecisionDetail; next: strin
         : (
           <div className="cells-card">
             <h2>{chosen && d.approval_status === 'approved' ? `คุณเลือก: ${chosen.title}` : 'เรื่องนี้ไม่ต้องเลือกแล้ว'}</h2>
-            <p className="cells-empty">{d.approval_status === 'rejected' ? 'AI กำลังหาทางเลือกใหม่' : OUTCOME[d.action_status] ?? 'งานเปลี่ยนไปหรือถูกตอบจากที่อื่นแล้ว'}{answer?.reason ? ` · หมายเหตุ: ${answer.reason}` : ''}</p>
+            <p className="cells-empty">{d.approval_status === 'rejected' ? 'AI กำลังหาทางเลือกใหม่' : outcome(d) ?? 'งานเปลี่ยนไปหรือถูกตอบจากที่อื่นแล้ว'}{answer?.reason ? ` · หมายเหตุ: ${answer.reason}` : ''}</p>
           </div>
         )}
       {c.sources.length > 0 && (

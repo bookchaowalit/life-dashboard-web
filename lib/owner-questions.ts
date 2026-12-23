@@ -29,8 +29,8 @@ const webLink = (value: unknown) => (/^https?:\/\/[^\s"'<>]+$/.test(str(value)) 
 
 /** A sensitive one is left to the plain list, which hides its text. */
 export const isQuestion = (d: CellRecord) => d.source_type === SOURCE && d.privacy_class !== 'sensitive';
-/** One the comparison view can show; any other stays in the plain list, so that it is never lost. */
-export const isShown = (d: CellRecord) => isQuestion(d) && readComparison(d) !== null;
+/** One the queue lists; any other (deferred, not comparable) stays in the plain list, so that it is never lost. */
+export const isShown = (d: CellRecord) => isWaiting(d) || (isQuestion(d) && d.approval_status === 'approved');
 export const isWaiting = (d: CellRecord) => isQuestion(d) && d.approval_status === 'pending' && d.status === 'proposed' && readComparison(d) !== null;
 
 /** The comparison of a record, checked field by field; null when it is not one the page can show. */

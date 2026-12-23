@@ -122,9 +122,15 @@ describe('showing', () => {
     expect(view({ source_ref: 'ask:0123456789abcdef' })).not.toContain('งานจะถูกยกเลิก');
   });
 
+  it('says that an answer without a task went to the AI that asked', () => {
+    const done = record({ source_ref: 'ask:0123456789abcdef', status: 'approved', approval_status: 'approved', action_status: 'executed' });
+    expect(renderToStaticMarkup(<QuestionQueue items={[done] as never} />)).toContain('ส่งคำตอบให้ AI ที่ถามแล้ว');
+  });
+
   it('leaves a question it cannot compare to the plain list', () => {
     expect(isShown(record() as never)).toBe(true);
     expect(isShown(record({ evidence_refs: [] }) as never)).toBe(false);
+    expect(isShown(record({ status: 'deferred' }) as never)).toBe(false);
     expect(isShown(record({ privacy_class: 'sensitive' }) as never)).toBe(false);
   });
 
