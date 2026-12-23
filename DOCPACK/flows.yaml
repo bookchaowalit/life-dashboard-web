@@ -1,0 +1,2780 @@
+doc_type: app-flows
+version: 0.1
+date: '2026-12-23'
+status: ร่างเพื่อพิจารณา
+modules:
+- id: M01
+  name: เข้าสู่ระบบและ session
+  purpose: ให้เฉพาะบัญชีเจ้าของใช้เว็บได้ ผ่านผู้ให้บริการยืนยันตัวตนแบบ OIDC
+  flows:
+  - id: FL-001
+    name: เปิดหน้าเข้าสู่ระบบ
+    actor: เจ้าของ
+    trigger: เปิด /login
+    steps:
+    - หน้าเว็บอ่านสถานะว่าตั้งค่าการยืนยันตัวตนครบหรือไม่
+    - ถ้าครบ แสดงปุ่มเข้าสู่ระบบ
+    - ถ้ามี error ใน query แสดงข้อความตามรหัส
+    result: เห็นปุ่มเข้าสู่ระบบหรือข้อความสถานะ
+    exceptions:
+    - ตั้งค่าไม่ครบ → แสดงข้อความสถานะแทนปุ่ม
+    details:
+    - 'รหัส error ที่รู้จัก: configuration, unavailable, denied'
+    - หน้านี้ไม่แสดงเมนูและปุ่มออกจากระบบ
+    - เปิดได้โดยไม่ต้องเข้าสู่ระบบ
+    rules:
+    - BR-04
+    data: []
+    screens:
+    - app/login/page.tsx
+    api: []
+    code:
+    - lib/auth.ts::authReadiness
+    tests:
+    - tests/owner-page-guard.test.ts::keeps /login public
+    status: ใช้งานในโค้ด
+  - id: FL-002
+    name: เริ่มเข้าสู่ระบบ
+    actor: เจ้าของ
+    trigger: กดปุ่มเข้าสู่ระบบ
+    steps:
+    - ตรวจ Host ของคำขอ
+    - ตรวจว่าตั้งค่าครบ
+    - สร้าง state, nonce และ PKCE S256
+    - เก็บข้อมูลธุรกรรมใน cookie เข้ารหัส
+    - ส่งผู้ใช้ไปหน้า login ของผู้ให้บริการ (scope openid)
+    result: ผู้ใช้ไปที่ผู้ให้บริการยืนยันตัวตน
+    exceptions:
+    - Host ไม่ตรง → 403
+    - ตั้งค่าไม่ครบ → 303 /login?error=configuration
+    - ติดต่อผู้ให้บริการไม่ได้หรือผิดพลาด → /login?error=unavailable
+    details:
+    - cookie __Host-solo-oidc อายุ 600 วินาที
+    - ปลายทางของผู้ให้บริการต้องเป็น https
+    - ค่า returnTo ไม่ถูกใช้
+    - timeout การค้นหา config ของผู้ให้บริการ 10 วินาที และเก็บ cache
+    rules:
+    - BR-04
+    data:
+    - OIDC provider (อ่าน)
+    screens:
+    - app/login/page.tsx
+    api:
+    - GET /api/auth/login
+    code:
+    - lib/auth-routes.ts::login
+    - lib/auth.ts::startLogin
+    tests:
+    - tests/auth.test.ts::sets protected transaction/session cookies, logs out
+    - tests/auth.test.ts::reports safe configuration-only health and a friendly missing-config login redirect
+    status: ใช้งานในโค้ด
+  - id: FL-003
+    name: รับผลการยืนยันตัวตนกลับ (callback)
+    actor: ผู้ให้บริการยืนยันตัวตน
+    trigger: redirect กลับมาที่ callback
+    steps:
+    - อ่าน cookie ธุรกรรม
+    - แลก code เป็น token พร้อมตรวจ state, nonce และ PKCE
+    - ตรวจว่า subject อยู่ในรายชื่อเจ้าของ
+    - สร้าง cookie session เข้ารหัส
+    - ส่งไปหน้าแรก
+    result: มี session ของเจ้าของ และลบ cookie ธุรกรรม
+    exceptions:
+    - ข้อผิดพลาดใด ๆ → /login?error=denied และล้าง session
+    - subject ไม่อยู่ในรายชื่อ → ถูกปฏิเสธ และเขียน log เตือน solo-web.owner_not_allowed
+    - claim ของ IdP หมดอายุ → ถูกปฏิเสธ
+    details:
+    - cookie __Host-solo-session อายุไม่เกิน 3600 วินาทีหรือเท่าที่ IdP กำหนด
+    - รายชื่อเจ้าของมาจาก SOLO_WEB_OWNER_SUBJECTS
+    - cookie ธุรกรรมถูกลบทุกกรณี
+    rules:
+    - BR-01
+    - BR-03
+    data:
+    - OIDC provider (อ่าน)
+    screens: []
+    api:
+    - GET /api/auth/callback
+    code:
+    - lib/auth-routes.ts::callback
+    - lib/auth.ts::finishLogin
+    - lib/auth.ts::createOwnerSession
+    tests:
+    - tests/auth.test.ts::performs actual OIDC code exchange with S256 PKCE, state and nonce
+    - tests/auth.test.ts::rejects invalid OIDC
+    - tests/auth.test.ts::limits session expiry to an hour and rejects expired IdP claims
+    status: ใช้งานในโค้ด
+  - id: FL-004
+    name: ตรวจ session ก่อนเปิดหน้า
+    actor: ระบบ
+    trigger: เปิดหน้าใดก็ได้ของเจ้าของ
+    steps:
+    - อ่านและถอดรหัส cookie session
+    - ตรวจวันหมดอายุ เจ้าของ tenant และ origin
+    - ถ้าไม่ผ่าน ส่งไป /login
+    result: เห็นหน้าได้เฉพาะเมื่อมี session ที่ถูกต้อง
+    exceptions:
+    - cookie หาย ถูกแก้ หมดอายุ ถูกถอดจากรายชื่อ หรือคนละ tenant → redirect /login
+    details:
+    - โหมด local demo (ไม่ใช่ production, SOLO_WEB_LOCAL_DEMO=true, origin เป็น http) ได้ session ชื่อ local-demo โดยไม่ต้อง login
+    rules:
+    - BR-02
+    - BR-03
+    data: []
+    screens:
+    - app/login/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/auth.ts::readOwnerSession
+    tests:
+    - tests/auth.test.ts::rejects missing, altered, expired and removed-owner sessions
+    - tests/auth.test.ts::rejects an encrypted session for another tenant
+    - tests/owner-page-guard.test.ts::is guarded
+    status: ใช้งานในโค้ด
+  - id: FL-005
+    name: ถามสถานะ session
+    actor: client
+    trigger: เรียก API
+    steps:
+    - รับคำขอและอ่าน cookie session
+    - ตรวจว่า session ใช้ได้
+    - ตอบผลเป็น authenticated
+    result: ได้ authenticated เป็น true หรือ false
+    exceptions:
+    - ไม่มี session → 401
+    details:
+    - 200 เมื่อมี session
+    - ไม่พบหน้าจอในโค้ดที่เรียก API นี้
+    rules:
+    - BR-02
+    data: []
+    screens: []
+    api:
+    - GET /api/auth/session
+    code:
+    - lib/auth-routes.ts::session
+    tests: []
+    status: ใช้งานในโค้ด
+  - id: FL-006
+    name: ออกจากระบบ
+    actor: เจ้าของ
+    trigger: กดปุ่ม ออกจากระบบ ในเมนู
+    steps:
+    - ตรวจ Host และ Origin
+    - ลบ cookie session และ cookie ธุรกรรม
+    - ส่งไป /login
+    result: ไม่มี session ในเว็บนี้แล้ว
+    exceptions:
+    - Origin ไม่ตรง → 403 cross_origin
+    details:
+    - ไม่บังคับ Content-Type เป็น JSON
+    - ตอบ 303 ไป /login
+    - ไม่ได้ออกจากระบบที่ผู้ให้บริการยืนยันตัวตน
+    rules: []
+    data: []
+    screens: []
+    api:
+    - POST /api/auth/logout
+    code:
+    - lib/auth-routes.ts::logout
+    - components/shell-nav.tsx::ShellNav
+    tests:
+    - tests/auth.test.ts::rejects CSRF logout
+    - tests/shell-nav.test.tsx::shows the logout button except on /login
+    status: ใช้งานในโค้ด
+- id: M02
+  name: ทางเชื่อมบริการหลังบ้านและความปลอดภัยของคำขอ
+  purpose: ให้ browser เรียก backend ผ่านเว็บเดียว โดยเว็บตรวจสิทธิ์และออก token ให้
+  flows:
+  - id: FL-007
+    name: ส่งต่อคำขออ่านไป backend
+    actor: หน้าจอฝั่ง browser
+    trigger: GET /api/{service}/{path}
+    steps:
+    - ตรวจ Host
+    - ตรวจ session เจ้าของ
+    - ตรวจชื่อ service, method และเส้นทางกับรายการที่อนุญาต
+    - หา origin ของ backend
+    - ออก token ของบริการ แล้วเรียก backend
+    - ส่งสถานะและเนื้อหากลับโดยห้าม cache
+    result: browser ได้คำตอบของ backend
+    exceptions:
+    - Host ไม่ตรง → 403 host_not_allowed
+    - ไม่มี session → 401 authentication_required
+    - service หรือเส้นทางไม่อยู่ในรายการ → 404 not_found
+    - origin ผิดหรือไม่อนุญาต → 503 origin_invalid หรือ origin_not_allowed
+    - ออก token ไม่ได้ → 503 service_auth_unavailable
+    - ติดต่อ backend ไม่ได้หรือหมดเวลา → 503 backend_unavailable
+    details:
+    - token เป็น JWT RS256 อายุ 120 วินาที ออกให้เฉพาะ accounts, integrations, saas, knowledge และ ai-usage
+    - Authorization ที่ browser ส่งมาถูกทิ้ง
+    - backend ที่ไม่ใช่ loopback ต้องเป็น https และตั้ง <PREFIX>_ALLOW_REMOTE=true
+    - 'timeout: knowledge 8, today 10, cloud 15, ai-usage/accounts/integrations/saas 8, production 30 วินาที'
+    - คำตอบที่ไม่ใช่ JSON ใส่ CSP และ nosniff
+    rules:
+    - BR-02
+    - BR-03
+    - BR-04
+    data:
+    - backend ตามชื่อ service (อ่าน)
+    screens: []
+    api:
+    - GET /api/{service}/{path}
+    code:
+    - app/api/[service]/[...path]/route.ts::forward
+    - lib/backends.ts::isAllowed
+    - lib/backends.ts::resolveOrigin
+    - lib/auth.ts::serviceAuthorization
+    tests:
+    - tests/auth.test.ts::signs scoped RS256 tokens for
+    - tests/auth.test.ts::replaces caller credentials with per-owner service authorization
+    - tests/auth.test.ts::sanitizes backend failures
+    - tests/auth.test.ts::until service authorization is implemented
+    - tests/api-proxy-route.test.ts::denies anonymous HTTPS reads and ignores a forged forwarded host
+    - tests/api-proxy-route.test.ts::proxies a loopback read
+    - tests/api-proxy-route.test.ts::refuses a DNS-rebinding Host
+    - tests/backends.test.ts::allows only registered methods and routes
+    - tests/backends.test.ts::defaults to loopback and refuses remote origins unless explicitly allowed over HTTPS
+    status: ใช้งานในโค้ด
+  - id: FL-008
+    name: ส่งต่อคำขอเขียนไป backend (เฉพาะโหมดทดลองในเครื่อง)
+    actor: หน้าจอฝั่ง browser
+    trigger: POST หรือ PATCH /api/{service}/{path}
+    steps:
+    - ตรวจ Host, Origin และ Content-Type
+    - ตรวจ session
+    - ตรวจเส้นทางกับรายการที่อนุญาต
+    - ใส่ header ฝั่ง server ของ production เมื่อเป็น local demo และ backend loopback
+    - ส่ง body ต่อไป backend
+    result: backend รับคำสั่งเขียน
+    exceptions:
+    - Origin ไม่ตรง → 403 cross_origin
+    - Content-Type ไม่ใช่ JSON → 415
+    - แบบ hosted ของ today และ production → 503 service_auth_unavailable
+    details:
+    - เส้นทางเขียนที่เปิดมีเฉพาะ production (POST) และ today (PATCH v1/tasks/{number})
+    - ไม่พบหน้าจอที่เรียก PATCH ของ today
+    - header ฝั่ง server ของ production ใช้เฉพาะคำขอที่มี body
+    - 'รอเงื่อนไข: เขียนผ่าน proxy ได้จริงเฉพาะโหมด local demo กับ backend loopback'
+    rules:
+    - BR-03
+    - BR-04
+    data:
+    - Production hub (เขียน)
+    - Today API (เขียน)
+    screens: []
+    api:
+    - POST /api/{service}/{path}
+    - PATCH /api/{service}/{path}
+    code:
+    - app/api/[service]/[...path]/route.ts::forward
+    - lib/request-guard.ts::guardRequest
+    tests:
+    - tests/api-proxy-route.test.ts::refuses a cross-site POST without contacting the hub
+    - tests/api-proxy-route.test.ts::refuses a same-origin POST that is not JSON
+    - tests/api-proxy-route.test.ts::proxies a same-origin JSON POST with the server-side hub token
+    status: รอเงื่อนไข
+  - id: FL-009
+    name: เผยแพร่กุญแจสาธารณะ (JWKS)
+    actor: บริการที่ต้องตรวจ token
+    trigger: GET /.well-known/jwks.json
+    steps:
+    - ดึงส่วนสาธารณะของกุญแจเซ็น และกุญแจเสริม
+    - ตัดตัวซ้ำและตัวที่ใช้ไม่ได้
+    - ตอบรายการกุญแจ
+    result: ผู้ตรวจ token ได้กุญแจสาธารณะ
+    exceptions:
+    - ไม่มีกุญแจที่ใช้ได้ → ได้รายการว่าง
+    details:
+    - รับเฉพาะ RSA อย่างน้อย 2048 บิต
+    - cache สาธารณะ 300 วินาที
+    - ไม่ต้อง login
+    rules: []
+    data: []
+    screens: []
+    api:
+    - GET /.well-known/jwks.json
+    code:
+    - lib/jwks.ts::issuerJwks
+    tests:
+    - tests/jwks.test.ts::publishes the service key public half and each extra key once
+    - tests/jwks.test.ts::never exposes private key material
+    - tests/jwks.test.ts::serves the key set from /.well-known/jwks.json
+    status: ใช้งานในโค้ด
+- id: M03
+  name: หน้าแรก เมนู และการติดตั้งเป็นแอป
+  purpose: ให้เจ้าของเลือกงานและเดินไปแต่ละส่วนของเว็บ
+  flows:
+  - id: FL-010
+    name: เปิดหน้าแรก
+    actor: เจ้าของ
+    trigger: เปิด /
+    steps:
+    - ตรวจ session
+    - แสดงวันที่แบบไทย (พ.ศ.)
+    - แสดงทางลัดและโมดูลแยกเป็น 6 กลุ่ม
+    result: เห็นทางเข้าทุกโมดูลที่เปิดให้เห็น
+    exceptions:
+    - ไม่มี session → redirect /login
+    details:
+    - 'ทางลัด: tasks, habits, goals, learn'
+    - ซ่อน production, cloud, ai-usage
+    - โมดูล video ยังไม่ย้ายเข้ามา ลิงก์เปิดแท็บใหม่ไปแอปภายนอก
+    - คำว่า (อ่านอย่างเดียว) ถูกแยกเป็นป้าย
+    rules:
+    - BR-02
+    data: []
+    screens:
+    - app/page.tsx
+    api: []
+    code:
+    - lib/nav-groups.ts::groupedModules
+    - lib/modules.ts::MODULES
+    tests:
+    - tests/modules-visibility.test.ts::hides the modules whose backend is not deployed
+    - tests/shell-nav.test.tsx::keeps hidden modules out of the menu and quick links point at visible modules
+    status: ใช้งานในโค้ด
+  - id: FL-011
+    name: ค้นและเลือกเมนู
+    actor: เจ้าของ
+    trigger: พิมพ์ในช่องกรอง หรือเปิดเมนูบนมือถือ
+    steps:
+    - เปิดเมนู
+    - พิมพ์คำเพื่อกรองรายการ
+    - กดลิงก์ไปหน้าที่ต้องการ
+    result: ไปยังโมดูลที่เลือก
+    exceptions: []
+    details:
+    - กด Escape เพื่อปิดเมนู
+    - หน้า /login แสดงแค่ชื่อระบบ
+    - หน้าปัจจุบันมีเครื่องหมาย aria-current
+    rules: []
+    data: []
+    screens:
+    - app/page.tsx
+    api: []
+    code:
+    - components/shell-nav.tsx::ShellNav
+    tests:
+    - tests/shell-nav.test.tsx::renders a link for every visible module
+    - tests/shell-nav.test.tsx::renders group headings and a menu button that controls the panel
+    status: ใช้งานในโค้ด
+  - id: FL-012
+    name: ติดตั้งเว็บเป็นแอปบนเครื่อง
+    actor: เจ้าของ
+    trigger: สั่งติดตั้งจาก browser
+    steps:
+    - browser อ่าน manifest
+    - เจ้าของยืนยันการติดตั้ง
+    - เปิดแบบ standalone ที่หน้าแรก
+    result: มีไอคอนแอปบนเครื่อง
+    exceptions: []
+    details:
+    - ไม่มี service worker จึงใช้ออฟไลน์ไม่ได้
+    - ภาษา th
+    rules: []
+    data: []
+    screens:
+    - app/page.tsx
+    api: []
+    code:
+    - app/manifest.ts::manifest
+    tests:
+    - tests/manifest.test.ts::makes Solo Empire installable
+    status: ใช้งานในโค้ด
+- id: M04
+  name: งาน (tasks)
+  purpose: ดูงานที่ค้างและเปลี่ยนสถานะงาน
+  flows:
+  - id: FL-013
+    name: ดูรายการงาน
+    actor: เจ้าของ
+    trigger: เปิดหน้า /tasks
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านงานสถานะ todo, in_progress, blocked และงานที่เสร็จใน 7 วัน
+    - จัดกลุ่มเกินกำหนด วันนี้ กำลังทำ เพิ่งเสร็จ และอื่น ๆ
+    result: เห็นงานแยกกลุ่ม
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - เรียงตาม priority (ไม่มีค่า=9) แล้ววันครบกำหนด แล้วเลขงาน
+    - เพิ่งเสร็จแสดงไม่เกิน 15
+    - วันที่ใช้เขตเวลา Asia/Bangkok
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Tasks API (อ่าน)
+    screens:
+    - app/tasks/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/loaders.ts::loadTasks
+    tests:
+    - tests/cells-views.test.tsx::groups tasks into overdue, today, in progress and recently done
+    - tests/cells-views.test.tsx::every loader returns a not_configured result when env is empty
+    - tests/cells-views.test.tsx::a failing cell renders the unavailable state
+    status: ใช้งานในโค้ด
+  - id: FL-014
+    name: เปิดลิงก์เก่า /today
+    actor: เจ้าของ
+    trigger: เปิด /today
+    steps:
+    - รับคำขอหน้า /today
+    - redirect ไป /tasks
+    - หน้างานตรวจ session และโหลดข้อมูลตามปกติ
+    result: เห็นหน้างาน
+    exceptions: []
+    details:
+    - หน้านี้ไม่อ่านข้อมูลเอง
+    rules: []
+    data: []
+    screens:
+    - app/today/page.tsx
+    api: []
+    code: []
+    tests: []
+    status: ใช้งานในโค้ด
+  - id: FL-015
+    name: เริ่มทำงาน
+    actor: เจ้าของ
+    trigger: กดปุ่ม เริ่มทำ
+    steps:
+    - ตรวจ Host, Origin และ Content-Type
+    - ตรวจ session
+    - ตรวจขนาดและรูปแบบ JSON
+    - ตรวจ number เป็นจำนวนเต็มบวก และ status เป็นค่าที่อนุญาต
+    - หางานจากเลขงาน แล้วสั่งเปลี่ยนใน Tasks API
+    result: งานเป็น in_progress
+    exceptions:
+    - Host หรือ Origin ไม่ตรง → 403
+    - Content-Type ไม่ใช่ JSON → 415
+    - ไม่มี session → 401
+    - body เกิน 2048 → 413 payload_too_large
+    - JSON ผิดหรือไม่ใช่ object → 400 invalid_body
+    - number หรือ status ไม่ถูกต้อง → 400
+    - ไม่พบงาน → 404
+    - cell ยังไม่ตั้งค่า → 503 cell_unavailable
+    - cell ตอบ 404, 409, 400 → ส่งกลับรหัสเดียวกัน อื่น ๆ → 502
+    - ข้อผิดพลาดอื่น → 500 internal_error
+    details:
+    - 'API รับ status: todo, in_progress, blocked, done, cancelled แต่หน้าจอส่งเฉพาะ in_progress และ done'
+    - 'status ที่ส่ง: in_progress'
+    - ปุ่มไม่แสดงเมื่องานเป็น in_progress, done หรือ cancelled
+    - อ่านงานด้วยเลขงาน แล้ว PATCH สถานะ
+    - บันทึกเหตุการณ์ task_status_changed เมื่อยินยอม analytics
+    - ปุ่มถูกปิดและแสดง กำลังบันทึก… ระหว่างส่ง สำเร็จแล้วโหลดหน้าใหม่
+    - เครือข่ายล้ม → ติดต่อเซิร์ฟเวอร์ไม่ได้
+    rules:
+    - BR-02
+    - BR-05
+    data:
+    - Tasks API (อ่าน)
+    - Tasks API (เขียน)
+    screens:
+    - app/tasks/page.tsx
+    api:
+    - POST /api/owner/tasks/status
+    code:
+    - lib/cells/action-route.ts::ownerAction
+    - lib/cells/tasks.ts::TasksClient
+    tests:
+    - tests/cells-actions.test.ts::refuses cross-origin, wrong content type and unauthenticated requests
+    - tests/cells-actions.test.ts::rejects malformed JSON and invalid fields with 400 before any cell call
+    - tests/cells-actions.test.ts::when the cell is not configured, 502 on cell errors, without leaking bodies
+    status: ใช้งานในโค้ด
+  - id: FL-016
+    name: ปิดงานว่าเสร็จ
+    actor: เจ้าของ
+    trigger: กดปุ่ม เสร็จแล้ว
+    steps:
+    - ตรวจ Host, Origin และ Content-Type
+    - ตรวจ session
+    - ตรวจขนาดและรูปแบบ JSON
+    - ตรวจ number เป็นจำนวนเต็มบวก และ status เป็นค่าที่อนุญาต
+    - หางานจากเลขงาน แล้วสั่งเปลี่ยนใน Tasks API
+    result: งานเป็น done
+    exceptions:
+    - Host หรือ Origin ไม่ตรง → 403
+    - Content-Type ไม่ใช่ JSON → 415
+    - ไม่มี session → 401
+    - body เกิน 2048 → 413 payload_too_large
+    - JSON ผิดหรือไม่ใช่ object → 400 invalid_body
+    - number หรือ status ไม่ถูกต้อง → 400
+    - ไม่พบงาน → 404
+    - cell ยังไม่ตั้งค่า → 503 cell_unavailable
+    - cell ตอบ 404, 409, 400 → ส่งกลับรหัสเดียวกัน อื่น ๆ → 502
+    - ข้อผิดพลาดอื่น → 500 internal_error
+    details:
+    - 'API รับ status: todo, in_progress, blocked, done, cancelled แต่หน้าจอส่งเฉพาะ in_progress และ done'
+    - 'status ที่ส่ง: done'
+    - ปุ่มไม่แสดงเมื่องานเป็น done หรือ cancelled
+    - อ่านงานด้วยเลขงาน แล้วเรียก complete ของงาน
+    - บันทึกเหตุการณ์ task_status_changed เมื่อยินยอม analytics
+    - ปุ่มถูกปิดและแสดง กำลังบันทึก… ระหว่างส่ง สำเร็จแล้วโหลดหน้าใหม่
+    - เครือข่ายล้ม → ติดต่อเซิร์ฟเวอร์ไม่ได้
+    rules:
+    - BR-02
+    - BR-05
+    data:
+    - Tasks API (อ่าน)
+    - Tasks API (เขียน)
+    screens:
+    - app/tasks/page.tsx
+    api:
+    - POST /api/owner/tasks/status
+    code:
+    - lib/cells/action-route.ts::ownerAction
+    - lib/cells/tasks.ts::TasksClient
+    tests:
+    - tests/cells-actions.test.ts::refuses cross-origin, wrong content type and unauthenticated requests
+    - tests/cells-actions.test.ts::rejects malformed JSON and invalid fields with 400 before any cell call
+    - tests/cells-actions.test.ts::when the cell is not configured, 502 on cell errors, without leaking bodies
+    - tests/cells-actions.test.ts::marks a task done through the Tasks API with the shared token
+    status: ใช้งานในโค้ด
+- id: M05
+  name: นิสัย (habits)
+  purpose: ติดตามนิสัยรายวัน
+  flows:
+  - id: FL-017
+    name: ดูนิสัยและสถิติ
+    actor: เจ้าของ
+    trigger: เปิดหน้า /habits
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านนิสัยที่ active และบันทึกรายวัน
+    - คำนวณ streak และสัปดาห์นี้
+    result: เห็นนิสัย พร้อมสถิติ
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - สัปดาห์นับจันทร์ถึงอาทิตย์
+    - เรียงตาม priority แล้ว id
+    - ว่าง → ยังไม่มีนิสัยที่ใช้งานอยู่
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Habits API (อ่าน)
+    screens:
+    - app/habits/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/loaders.ts::loadHabits
+    tests:
+    - tests/cells-views.test.tsx::shows habit streaks, this week, and the log/unlog action
+    status: ใช้งานในโค้ด
+  - id: FL-018
+    name: บันทึกว่าทำนิสัยแล้ววันนี้
+    actor: เจ้าของ
+    trigger: กดปุ่ม ทำแล้ววันนี้
+    steps:
+    - ตรวจ Host, Origin และ Content-Type
+    - ตรวจ session
+    - ตรวจขนาดและรูปแบบ JSON
+    - ตรวจ habit_id เป็นจำนวนเต็มบวก และ completed เป็น boolean
+    - server กำหนดวันที่ตาม Asia/Bangkok
+    - PUT บันทึกของวันนั้น
+    result: วันนี้ถูกบันทึกว่าทำแล้ว
+    exceptions:
+    - Host หรือ Origin ไม่ตรง → 403
+    - Content-Type ไม่ใช่ JSON → 415
+    - ไม่มี session → 401
+    - body เกิน 2048 → 413 payload_too_large
+    - JSON ผิดหรือไม่ใช่ object → 400 invalid_body
+    - ค่าไม่ถูกต้อง → 400
+    - cell ยังไม่ตั้งค่า → 503 cell_unavailable
+    - cell ตอบ 404, 409, 400 → ส่งกลับรหัสเดียวกัน อื่น ๆ → 502
+    - ข้อผิดพลาดอื่น → 500 internal_error
+    details:
+    - completed=true
+    - วันที่ที่ client ส่งมาถูกละเลย จึงแก้วันย้อนหลังไม่ได้
+    - ส่งซ้ำได้ผลเดิม
+    - บันทึกเหตุการณ์ habit_logged เมื่อยินยอม analytics
+    - ปุ่มถูกปิดและแสดง กำลังบันทึก… ระหว่างส่ง สำเร็จแล้วโหลดหน้าใหม่
+    - เครือข่ายล้ม → ติดต่อเซิร์ฟเวอร์ไม่ได้
+    rules:
+    - BR-02
+    - BR-05
+    data:
+    - Habits API (เขียน)
+    screens:
+    - app/habits/page.tsx
+    api:
+    - POST /api/owner/habits/log
+    code:
+    - lib/cells/action-route.ts::ownerAction
+    - lib/cells/habits.ts::HabitsClient
+    tests:
+    - tests/cells-actions.test.ts::refuses cross-origin, wrong content type and unauthenticated requests
+    - tests/cells-actions.test.ts::rejects malformed JSON and invalid fields with 400 before any cell call
+    - tests/cells-actions.test.ts::when the cell is not configured, 502 on cell errors, without leaking bodies
+    - tests/cells-actions.test.ts::logs today for a habit; the server picks the date even if the client sends one
+    status: ใช้งานในโค้ด
+  - id: FL-019
+    name: ยกเลิกการบันทึกของวันนี้
+    actor: เจ้าของ
+    trigger: กดปุ่ม ยกเลิกวันนี้
+    steps:
+    - ตรวจ Host, Origin และ Content-Type
+    - ตรวจ session
+    - ตรวจขนาดและรูปแบบ JSON
+    - ตรวจ habit_id เป็นจำนวนเต็มบวก และ completed เป็น boolean
+    - server กำหนดวันที่ตาม Asia/Bangkok
+    - PUT บันทึกของวันนั้น
+    result: วันนี้ถูกบันทึกว่ายังไม่ทำ
+    exceptions:
+    - Host หรือ Origin ไม่ตรง → 403
+    - Content-Type ไม่ใช่ JSON → 415
+    - ไม่มี session → 401
+    - body เกิน 2048 → 413 payload_too_large
+    - JSON ผิดหรือไม่ใช่ object → 400 invalid_body
+    - ค่าไม่ถูกต้อง → 400
+    - cell ยังไม่ตั้งค่า → 503 cell_unavailable
+    - cell ตอบ 404, 409, 400 → ส่งกลับรหัสเดียวกัน อื่น ๆ → 502
+    - ข้อผิดพลาดอื่น → 500 internal_error
+    details:
+    - completed=false
+    - วันที่ที่ client ส่งมาถูกละเลย จึงแก้วันย้อนหลังไม่ได้
+    - ส่งซ้ำได้ผลเดิม
+    - บันทึกเหตุการณ์ habit_logged เมื่อยินยอม analytics
+    - ปุ่มถูกปิดและแสดง กำลังบันทึก… ระหว่างส่ง สำเร็จแล้วโหลดหน้าใหม่
+    - เครือข่ายล้ม → ติดต่อเซิร์ฟเวอร์ไม่ได้
+    rules:
+    - BR-02
+    - BR-05
+    data:
+    - Habits API (เขียน)
+    screens:
+    - app/habits/page.tsx
+    api:
+    - POST /api/owner/habits/log
+    code:
+    - lib/cells/action-route.ts::ownerAction
+    - lib/cells/habits.ts::HabitsClient
+    tests:
+    - tests/cells-actions.test.ts::refuses cross-origin, wrong content type and unauthenticated requests
+    - tests/cells-actions.test.ts::rejects malformed JSON and invalid fields with 400 before any cell call
+    - tests/cells-actions.test.ts::when the cell is not configured, 502 on cell errors, without leaking bodies
+    status: ใช้งานในโค้ด
+- id: M06
+  name: เป้าหมายและการตัดสินใจ
+  purpose: ดูเป้าหมายที่เปิดอยู่และประวัติการตัดสินใจ
+  flows:
+  - id: FL-020
+    name: ดูเป้าหมาย
+    actor: เจ้าของ
+    trigger: เปิดหน้า /goals
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านเป้าหมายและงานของเป้าหมาย
+    - แสดงที่เปิดอยู่ (active ขึ้นก่อน) และจำนวนที่ปิดแล้ว
+    result: เห็นเป้าหมายและความคืบหน้า
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - เปิดอยู่หมายถึง active, planning, paused
+    - ว่าง → ไม่มีเป้าหมายที่เปิดอยู่
+    - อ่านอย่างเดียว
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Goals API (อ่าน)
+    screens:
+    - app/goals/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/loaders.ts::loadGoals
+    tests:
+    - tests/cells-views.test.tsx::shows goals with progress and goal tasks
+    status: ใช้งานในโค้ด
+  - id: FL-021
+    name: ดูรายการการตัดสินใจ
+    actor: เจ้าของ
+    trigger: เปิดหน้า /decisions
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านการตัดสินใจที่ยังเปิด
+    - ซ่อนข้อความของรายการที่อ่อนไหว
+    result: เห็นรายการเรียงใหม่ไปเก่า
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - 'สถานะ: draft, proposed, approved, in_progress, deferred'
+    - privacy_class sensitive ถูกซ่อนข้อความ
+    - อ่านอย่างเดียว
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Decisions API (อ่าน)
+    screens:
+    - app/decisions/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/loaders.ts::loadDecisions
+    tests:
+    - tests/cells-views.test.tsx::lists open decisions, hides sensitive text, and shows a detail with history
+    status: ใช้งานในโค้ด
+  - id: FL-022
+    name: ดูรายละเอียดการตัดสินใจ
+    actor: เจ้าของ
+    trigger: เปิด /decisions/{id}
+    steps:
+    - ตรวจ session
+    - ตรวจรูปแบบ id
+    - อ่านการตัดสินใจและเหตุการณ์ประวัติ
+    result: เห็นรายละเอียดและประวัติ
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    - id ผิดรูปแบบหรือไม่พบ → หน้าไม่พบ
+    details:
+    - id ต้องตรง ^[1-9][0-9]{0,15}$
+    - ประวัติเรียงเก่าไปใหม่ ไม่เกิน 100
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Decisions API (อ่าน)
+    screens:
+    - app/decisions/[id]/page.tsx
+    api: []
+    code:
+    - lib/cells/loaders.ts::loadDecision
+    tests:
+    - tests/cells-views.test.tsx::lists open decisions, hides sensitive text, and shows a detail with history
+    status: ใช้งานในโค้ด
+- id: M07
+  name: โปรเจกต์ การปฏิบัติงาน และบทบาท
+  purpose: ดูภาพงานระดับโปรเจกต์ รอบทำงาน และทักษะ
+  flows:
+  - id: FL-023
+    name: ดูโปรเจกต์
+    actor: เจ้าของ
+    trigger: เปิดหน้า /projects
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านโปรเจกต์ที่เปิดอยู่และรายการงานย่อย
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นจำนวนงานเปิด กำลังทำ และติดขัดต่อโปรเจกต์
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - 'สถานะเปิด: active, planning, paused, idea โดย active ขึ้นก่อน'
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Projects API (อ่าน)
+    screens:
+    - app/projects/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/work.ts::loadProjects
+    tests:
+    - tests/work-pages.test.tsx::lists open projects active first with their open, in-progress and blocked work
+    status: ใช้งานในโค้ด
+  - id: FL-024
+    name: ดูรอบการปฏิบัติงาน
+    actor: เจ้าของ
+    trigger: เปิดหน้า /operating
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - เลือกรอบปัจจุบัน
+    - อ่านข้อผูกมัด ค่า KPI ล่าสุด และรีวิวล่าสุด
+    result: เห็นรอบที่กำลังเดินอยู่
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - แสดงรอบถัดไปไม่เกิน 3
+    - ไม่มีรอบ → แสดงสถานะว่าง
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Operating API (อ่าน)
+    screens:
+    - app/operating/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/work.ts::loadOperating
+    tests:
+    - tests/work-pages.test.tsx::finds the running cycle, its commitments, the newest KPI value and the last review
+    - tests/work-pages.test.tsx::with no cycles shows the empty states
+    status: ใช้งานในโค้ด
+  - id: FL-025
+    name: ดูบทบาทและทักษะ
+    actor: เจ้าของ
+    trigger: เปิดหน้า /roles
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านบทบาท ทักษะ เวลาที่จัดสรร และบันทึกความคืบหน้า
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นบทบาทและทักษะที่กำลังฝึก
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - 'บทบาทที่แสดง: active, planned'
+    - บันทึกความคืบหน้าไม่เกิน 10
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Roles API (อ่าน)
+    screens:
+    - app/roles/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/work.ts::loadRoles
+    tests:
+    - tests/work-pages.test.tsx::lists roles, skills being learned, hours and recent progress
+    status: ใช้งานในโค้ด
+- id: M08
+  name: รายได้ ลูกค้า และการเงิน
+  purpose: ดูเงินเข้า ดีลลูกค้า ฐานะการเงิน และเงินที่เป็นของเจ้าของ
+  flows:
+  - id: FL-026
+    name: ดูรายได้และใบแจ้งหนี้
+    actor: เจ้าของ
+    trigger: เปิดหน้า /revenue
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านรายได้และใบแจ้งหนี้
+    - รวมยอดเดือนและปีแยกสกุลเงิน
+    result: เห็นยอดรับแล้ว ยอดรอ รายการล่าสุด และใบแจ้งหนี้ค้าง
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - รายการล่าสุดไม่เกิน 20
+    - ใบแจ้งหนี้ sent และ overdue เรียงตามวันครบกำหนด
+    - ไม่รวมข้ามสกุลเงิน
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Ledger API (อ่าน)
+    screens:
+    - app/revenue/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/loaders.ts::loadRevenue
+    tests:
+    - tests/cells-views.test.tsx::shows revenue totals per currency without mixing them
+    status: ใช้งานในโค้ด
+  - id: FL-027
+    name: ดูภาพรวม CRM
+    actor: เจ้าของ
+    trigger: เปิดหน้า /crm
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านภาพรวม ณ วันนี้
+    - ตัด email โทรศัพท์ และ notes ออก
+    - จัดดีลตามขั้น ติดตามผล และลูกค้า
+    result: เห็นดีลเปิด ดีลที่ปิดล่าสุด การติดตาม และลูกค้า
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - 'ขั้นเปิด: lead, contacted, discovery, proposal, negotiation'
+    - ดีลเปิดเรียงตาม next_action_date แล้ว priority (ค่าเริ่ม 3)
+    - ดีลปิดแสดง 5 ล่าสุด; การติดตามภายใน 14 วัน
+    - ยอดต่างสกุลรวมกันโดยไม่แปลง และมีหมายเหตุ
+    - ดึงไม่เกิน 100
+    - ว่าง → ยังไม่มีดีลที่เปิดอยู่ / ยังไม่มีลูกค้า
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - CRM ledger API (อ่าน)
+    screens:
+    - app/crm/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/crm.ts::loadCrm
+    tests:
+    - tests/crm-page.test.tsx::reads the overview for today and shows stages, open deals, follow-ups and clients
+    - tests/crm-page.test.tsx::a failing CRM shows only the closed error code
+    - tests/crm-page.test.tsx::an empty CRM shows the empty states
+    status: ใช้งานในโค้ด
+  - id: FL-028
+    name: ดูภาพรวมการเงิน
+    actor: เจ้าของ
+    trigger: เปิดหน้า /finance
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านข้อมูล 10 ส่วนจาก cell การเงิน แยกกันทีละส่วน
+    - คำนวณรายรับ รายจ่าย งบ และค่าสมัครสมาชิกต่อเดือน
+    result: เห็นภาพการเงินเดือนนี้
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - ส่วนใดล้ม ส่วนอื่นยังแสดง
+    - รายจ่ายรวมค่าธรรมเนียม (expense+fee)
+    - ธุรกรรมล่าสุด 10
+    - งบที่ใช้เป็นว่างถ้าอ่านธุรกรรมไม่ได้
+    - 'เทียบรายเดือน: สัปดาห์ 52/12, ไตรมาส 1/3, ปี 1/12'
+    - ต่ออายุใน 14 วัน
+    - แยกตามสกุลเงิน ค่าเริ่ม THB
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - 'cell การเงิน: บัญชี, ธุรกรรม, งบ, กระแสเงินสด, สมาชิกรายงวด, หนี้, การลงทุน, ทรัพย์สิน, ภาษี, กระทบยอด (อ่าน)'
+    screens:
+    - app/finance/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/finance.ts::loadFinance
+    tests:
+    - tests/finance.test.tsx::builds this month, budgets from transactions, subscriptions per month and renewals
+    - tests/finance.test.tsx::a failing cell blanks only its own section and leaks nothing
+    - tests/finance.test.tsx::without configuration every section reports not_configured
+    - tests/finance.test.tsx::sums per currency without converting
+    status: ใช้งานในโค้ด
+  - id: FL-029
+    name: คำนวณเงินของเจ้าของรายเดือน
+    actor: เจ้าของ
+    trigger: เปิดหน้า /owner-cash
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านเดือนจาก query
+    - อ่านรายได้ ธุรกรรม และการกระทบยอด
+    - คิดรายได้รับแล้ว ลบค่าธรรมเนียม รายจ่าย ภาษี และเงินลงทุนต่อ
+    - เทียบกับเป้าหมายและแยกตามสายรายได้
+    result: เห็นตารางจากรายได้ถึงเงินเจ้าของ พร้อมข้อยกเว้น
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - เดือนผิดรูปแบบหรืออนาคต → ใช้เดือนปัจจุบัน; มีลิงก์เดือนก่อนและถัดไป
+    - อ่าน 3 ชุด ล้มชุดใดทั้งหน้าใช้ไม่ได้
+    - ภาษี = max(0, กำไรดำเนินงาน) x อัตราภาษี
+    - ปรับได้ด้วย env OWNER_CASH_TARGET_THB, OWNER_CASH_TAX_RATE, OWNER_CASH_REINVEST_RATE (อัตรา 0≤x<1) มีค่าเริ่มต้นในโค้ด
+    - เทียบเป้าเฉพาะ THB
+    - 'สายรายได้: freelance-seo, freelance-dev-automation, other'
+    - รายการ stripe-webhook ที่ยังไม่มีค่าธรรมเนียมถูกทำเครื่องหมายรอ; ตรวจค่าธรรมเนียมด้วยรหัส payout
+    - รายการเด่น 10
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Ledger API (อ่าน)
+    - cell ธุรกรรมและกระทบยอด (อ่าน)
+    screens:
+    - app/owner-cash/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/owner-cash.ts::loadOwnerCash
+    tests:
+    - tests/owner-cash.test.tsx::walks revenue → fees → expenses → tax → owner cash, per currency
+    - tests/owner-cash.test.tsx::applies reinvestment after tax and never sets tax aside on a loss
+    - tests/owner-cash.test.tsx::assigns streams from notes, service type or source name
+    - tests/owner-cash.test.tsx::checks Stripe fees against the fee transactions of the same payouts
+    - tests/owner-cash.test.tsx::parses the month and the settings safely
+    - tests/owner-cash.test.tsx::loads from the three cells and renders without leaking the token
+    status: ใช้งานในโค้ด
+- id: M09
+  name: คอนเทนต์ ข้อเสนอขาย และโอกาส
+  purpose: ดูแผนเนื้อหา สินค้าที่ขาย และโอกาสใหม่
+  flows:
+  - id: FL-030
+    name: ดูแผนคอนเทนต์
+    actor: เจ้าของ
+    trigger: เปิดหน้า /content
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านชิ้นงาน ตอน และแคมเปญ
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นแผนถัดไป ที่เผยแพร่แล้ว และแคมเปญ
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - แผนถัดไปไม่รวม published, repurposed, killed ไม่เกิน 30
+    - เผยแพร่แล้ว 10; ตอนที่ยังไม่เผยแพร่ 10
+    - แคมเปญ planned, active, paused
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Content API (อ่าน)
+    screens:
+    - app/content/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/life.ts::loadContent
+    tests:
+    - 'tests/life-pages.test.tsx::content: upcoming plan, campaigns and published'
+    - tests/life-pages.test.tsx::empty cells render the empty states
+    status: ใช้งานในโค้ด
+  - id: FL-031
+    name: ดูข้อเสนอขาย
+    actor: เจ้าของ
+    trigger: เปิดหน้า /offers
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านข้อเสนอ ราคา และ listing
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นข้อเสนอพร้อมราคา
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - ซ่อน retired; เรียง listed, priced, draft, paused
+    - ราคาเฉพาะ active; listing ที่ไม่ถูกถอด
+    - สรุปตัดที่ 200
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Offers API (อ่าน)
+    screens:
+    - app/offers/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/life.ts::loadOffers
+    tests:
+    - 'tests/life-pages.test.tsx::offers: listed first, retired hidden, prices and listings joined'
+    - tests/life-pages.test.tsx::empty cells render the empty states
+    status: ใช้งานในโค้ด
+  - id: FL-032
+    name: ดูโอกาส
+    actor: เจ้าของ
+    trigger: เปิดหน้า /opportunities
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านโอกาสที่เปิดและการกระทำล่าสุด
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นโอกาสเรียงตามคะแนน
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - 'สถานะเปิด: researching, validating, active, paused'
+    - เรียงตาม total_score; การกระทำล่าสุด 15
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Opportunities API (อ่าน)
+    screens:
+    - app/opportunities/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/life.ts::loadOpportunities
+    tests:
+    - 'tests/life-pages.test.tsx::opportunities: open ones by score, recent decisions'
+    - tests/life-pages.test.tsx::empty cells render the empty states
+    status: ใช้งานในโค้ด
+- id: M10
+  name: เวลา สุขภาพ ไดอารี่ และการเรียน
+  purpose: ดูบันทึกชีวิตประจำวัน
+  flows:
+  - id: FL-033
+    name: ดูบันทึกเวลา
+    actor: เจ้าของ
+    trigger: เปิดหน้า /time
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านบันทึกเวลา
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นเวลาวันนี้ สัปดาห์นี้ และแยกตามด้าน
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - สัปดาห์เริ่มวันจันทร์; สรุปแยกด้านและ 7 วัน; รายการล่าสุด 15
+    - 'ขนาดหน้า: บันทึก 300, รายการ 10'
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Time API (อ่าน)
+    screens:
+    - app/time/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/life.ts::loadTime
+    tests:
+    - 'tests/life-pages.test.tsx::time: today, this week from Monday and per domain'
+    - tests/life-pages.test.tsx::empty cells render the empty states
+    status: ใช้งานในโค้ด
+  - id: FL-034
+    name: ดูข้อมูลสุขภาพ
+    actor: เจ้าของ
+    trigger: เปิดหน้า /health
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านค่าที่บันทึก
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นค่าล่าสุดต่อชนิดและรายการล่าสุด
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - ดึงไม่เกิน 500; รายการล่าสุด 15
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Health API (อ่าน)
+    screens:
+    - app/health/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/life.ts::loadHealth
+    tests:
+    - 'tests/life-pages.test.tsx::health: newest value per metric'
+    - tests/life-pages.test.tsx::empty cells render the empty states
+    status: ใช้งานในโค้ด
+  - id: FL-035
+    name: ดูไดอารี่
+    actor: เจ้าของ
+    trigger: เปิดหน้า /diary
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่าน 30 รายการล่าสุด
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นรายการใหม่ก่อน พร้อมค่าเฉลี่ย
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - เนื้อหาตัดที่ 280 ตัวอักษร; แท็กไม่เกิน 5
+    - ค่าเฉลี่ยอารมณ์และพลังงานนับเฉพาะค่ามากกว่า 0
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Diary API (อ่าน)
+    screens:
+    - app/diary/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/life.ts::loadDiary
+    tests:
+    - 'tests/life-pages.test.tsx::diary: newest first, content cut short, averages'
+    - tests/life-pages.test.tsx::empty cells render the empty states
+    status: ใช้งานในโค้ด
+  - id: FL-036
+    name: ดูบันทึกการเรียน
+    actor: เจ้าของ
+    trigger: เปิดหน้า /learning
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านงานเรียนและ challenge
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นของวันนี้ ล่าสุด และสรุป 30 วัน
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ติดต่อไม่ได้ ปฏิเสธ หรือตอบผิดพลาด (unreachable, unauthorized, not_found, conflict, invalid, upstream) → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    details:
+    - ดึงงานเรียน 100; ล่าสุด 15
+    - อ่านฝั่ง server ด้วย token ของ cell ซึ่งไม่ส่งถึง browser
+    - timeout 10 วินาที ไม่ตาม redirect อ่านแบบแบ่งหน้าได้ไม่เกิน 20 หน้า
+    - URL ของ cell ต้องเป็น https หรือ http แบบ loopback
+    rules:
+    - BR-02
+    data:
+    - Learning API (อ่าน)
+    screens:
+    - app/learning/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/life.ts::loadLearning
+    tests:
+    - 'tests/life-pages.test.tsx::learning: today, 30-day counts and challenge titles'
+    - tests/life-pages.test.tsx::empty cells render the empty states
+    status: ใช้งานในโค้ด
+- id: M11
+  name: คอร์สเรียน Security Lab
+  purpose: ให้เจ้าของเรียนบทความปลอดภัย ทำแล็บ และทำแบบทดสอบ
+  flows:
+  - id: FL-037
+    name: ดูหน้าคอร์สและความคืบหน้า
+    actor: เจ้าของ
+    trigger: เปิด /learn
+    steps:
+    - ตรวจ session
+    - อ่านคะแนนที่เก็บใน Learning API ถ้ามี
+    - รวมกับข้อมูลใน browser โดยเอาของใหม่กว่า
+    - แสดงกระดานคะแนนและรายการบท
+    result: เห็นบทที่เปิด บทที่วางแผน และคะแนน
+    exceptions:
+    - cell ใช้ไม่ได้ → คอร์สยังใช้ได้โดยไม่มีข้อมูลจาก server
+    details:
+    - 'เปิดเรียนได้ 2 บท: 00-auth-architecture (75 นาที) และ 12-machine-identity (60 นาที) ที่เหลือเป็น next หรือ planned'
+    - มีปุ่มกลับไปบทที่เปิดล่าสุด (เก็บใน browser)
+    rules:
+    - BR-02
+    data:
+    - Learning API (อ่าน)
+    screens:
+    - app/learn/page.tsx
+    api: []
+    code:
+    - modules/learn/load.ts::loadCourseProgress
+    - modules/learn/home.tsx::CourseHome
+    tests:
+    - tests/learn.test.ts::reads the newest saved answers per chapter
+    status: ใช้งานในโค้ด
+  - id: FL-038
+    name: ค้นและกรองบทเรียน
+    actor: เจ้าของ
+    trigger: พิมพ์คำค้นหรือเลือกใบรับรอง
+    steps:
+    - พิมพ์คำค้น
+    - เลือกตัวกรองใบรับรอง หรือเฉพาะบทที่เปิด
+    - รายการบทเปลี่ยนตาม
+    result: เห็นเฉพาะบทที่ตรง
+    exceptions: []
+    details:
+    - ตัวกรองใบรับรอง 7 รายการ
+    - มีปุ่มล้างตัวกรอง
+    rules: []
+    data: []
+    screens:
+    - app/learn/page.tsx
+    api: []
+    code:
+    - modules/learn/explorer.tsx::Explorer
+    tests: []
+    status: ใช้งานในโค้ด
+  - id: FL-039
+    name: เปิดบทเรียน
+    actor: เจ้าของ
+    trigger: เปิด /learn/{slug}
+    steps:
+    - ตรวจ session
+    - ตรวจว่าบทเปิดแล้ว
+    - โหลดคำตอบที่เคยบันทึก
+    - แสดงเนื้อหา และจำเป็นบทล่าสุด
+    result: เห็นบทพร้อมคำตอบเดิม
+    exceptions:
+    - slug ไม่ใช่บทที่เปิด → หน้าไม่พบ
+    details:
+    - มีลิงก์บทก่อนและถัดไป บทที่ยังไม่เปิดแสดง ยังไม่เปิด
+    - ถ้าข้อมูลใน server ใหม่กว่าใช้ของ server
+    rules:
+    - BR-02
+    data:
+    - Learning API (อ่าน)
+    screens:
+    - app/learn/[slug]/page.tsx
+    api: []
+    code:
+    - modules/learn/pages.ts::openChapter
+    - modules/learn/load.ts::loadChapterAnswers
+    - modules/learn/catalog.ts::neighbors
+    tests:
+    - tests/learn.test.ts::gives every open chapter content and markup
+    status: ใช้งานในโค้ด
+  - id: FL-040
+    name: เล่นภาพลำดับขั้นตอน
+    actor: เจ้าของ
+    trigger: กดปุ่มใน diagram ลำดับ
+    steps:
+    - กดก่อนหน้าหรือถัดไป
+    - หรือกดเล่นอัตโนมัติ
+    - ขั้นที่เลือกถูกเน้น
+    result: เห็นลำดับการทำงานทีละขั้น
+    exceptions: []
+    details:
+    - เล่นอัตโนมัติทุก 2600 มิลลิวินาที
+    - ทำในเครื่องผู้ใช้เท่านั้น
+    rules: []
+    data: []
+    screens:
+    - app/learn/[slug]/page.tsx
+    api: []
+    code:
+    - modules/learn/chapter-runtime.tsx::ChapterRuntime
+    tests: []
+    status: ใช้งานในโค้ด
+  - id: FL-041
+    name: แล็บ TOTP
+    actor: เจ้าของ
+    trigger: ใช้แล็บในบท 00
+    steps:
+    - กรอกหรือเลือกค่า
+    - กดปุ่มในแล็บ
+    - ดูผลการตรวจ
+    result: เห็นผลว่าผ่านหรือถูกปฏิเสธพร้อมเหตุผล
+    exceptions: []
+    details:
+    - สร้างและตรวจรหัสครั้งเดียวตามเวลา
+    - อยู่ในบท 00-auth-architecture
+    - คำนวณใน browser ไม่เรียกเครือข่าย
+    rules: []
+    data: []
+    screens:
+    - app/learn/[slug]/page.tsx
+    api: []
+    code:
+    - modules/learn/chapter-runtime.tsx::ChapterRuntime
+    tests:
+    - tests/learn.test.ts::matches the RFC 6238 SHA-1 vectors (last 6 digits)
+    status: ใช้งานในโค้ด
+  - id: FL-042
+    name: แล็บ JWT
+    actor: เจ้าของ
+    trigger: ใช้แล็บในบท 00
+    steps:
+    - กรอกหรือเลือกค่า
+    - กดปุ่มในแล็บ
+    - ดูผลการตรวจ
+    result: เห็นผลว่าผ่านหรือถูกปฏิเสธพร้อมเหตุผล
+    exceptions: []
+    details:
+    - 'ลองแก้ token: tamper, none, aud, exp'
+    - อยู่ในบท 00-auth-architecture
+    - คำนวณใน browser ไม่เรียกเครือข่าย
+    rules: []
+    data: []
+    screens:
+    - app/learn/[slug]/page.tsx
+    api: []
+    code:
+    - modules/learn/chapter-runtime.tsx::ChapterRuntime
+    tests: []
+    status: ใช้งานในโค้ด
+  - id: FL-043
+    name: แล็บ ABAC
+    actor: เจ้าของ
+    trigger: ใช้แล็บในบท 00
+    steps:
+    - กรอกหรือเลือกค่า
+    - กดปุ่มในแล็บ
+    - ดูผลการตรวจ
+    result: เห็นผลว่าผ่านหรือถูกปฏิเสธพร้อมเหตุผล
+    exceptions: []
+    details:
+    - ลองกติกาสิทธิ์ตามคุณสมบัติ
+    - อยู่ในบท 00-auth-architecture
+    - คำนวณใน browser ไม่เรียกเครือข่าย
+    rules: []
+    data: []
+    screens:
+    - app/learn/[slug]/page.tsx
+    api: []
+    code:
+    - modules/learn/chapter-runtime.tsx::ChapterRuntime
+    tests: []
+    status: ใช้งานในโค้ด
+  - id: FL-044
+    name: แล็บ ReBAC
+    actor: เจ้าของ
+    trigger: ใช้แล็บในบท 00
+    steps:
+    - กรอกหรือเลือกค่า
+    - กดปุ่มในแล็บ
+    - ดูผลการตรวจ
+    result: เห็นผลว่าผ่านหรือถูกปฏิเสธพร้อมเหตุผล
+    exceptions: []
+    details:
+    - ลองกติกาสิทธิ์ตามความสัมพันธ์
+    - อยู่ในบท 00-auth-architecture
+    - คำนวณใน browser ไม่เรียกเครือข่าย
+    rules: []
+    data: []
+    screens:
+    - app/learn/[slug]/page.tsx
+    api: []
+    code:
+    - modules/learn/chapter-runtime.tsx::ChapterRuntime
+    tests: []
+    status: ใช้งานในโค้ด
+  - id: FL-045
+    name: แล็บ HMAC request signing
+    actor: เจ้าของ
+    trigger: ใช้แล็บในบท 12
+    steps:
+    - เลือกสถานการณ์หรือแก้ข้อความ
+    - กดปุ่มในแล็บ
+    - ดูผลการตรวจ
+    result: เห็นผลการตรวจลายเซ็น
+    exceptions: []
+    details:
+    - 'สถานการณ์: normal, tamper, replay, late'
+    - หน้าต่างเวลา 300 วินาที
+    - อยู่ในบท 12-machine-identity
+    - คำนวณใน browser ไม่เรียกเครือข่าย
+    rules: []
+    data: []
+    screens:
+    - app/learn/[slug]/page.tsx
+    api: []
+    code:
+    - modules/learn/chapter-runtime.tsx::ChapterRuntime
+    tests: []
+    status: ใช้งานในโค้ด
+  - id: FL-046
+    name: แล็บลายเซ็นดิจิทัล
+    actor: เจ้าของ
+    trigger: ใช้แล็บในบท 12
+    steps:
+    - เลือกสถานการณ์หรือแก้ข้อความ
+    - กดปุ่มในแล็บ
+    - ดูผลการตรวจ
+    result: เห็นผลการตรวจลายเซ็น
+    exceptions: []
+    details:
+    - เซ็นข้อความ แล้วลองแก้ (tamper) หรือปลอม (forge)
+    - อยู่ในบท 12-machine-identity
+    - คำนวณใน browser ไม่เรียกเครือข่าย
+    rules: []
+    data: []
+    screens:
+    - app/learn/[slug]/page.tsx
+    api: []
+    code:
+    - modules/learn/chapter-runtime.tsx::ChapterRuntime
+    tests: []
+    status: ใช้งานในโค้ด
+  - id: FL-047
+    name: ตอบแบบทดสอบและบันทึกคะแนน
+    actor: เจ้าของ
+    trigger: เลือกคำตอบในบท
+    steps:
+    - ผู้เรียนเลือกคำตอบ
+    - เก็บใน browser
+    - รอแล้วส่ง POST ไป server
+    - server ตรวจ session บทเรียน และคำตอบ แล้วให้คะแนนใหม่เอง
+    - สร้าง challenge ของบทถ้ายังไม่มี
+    - สร้างหรืออัปเดตงานเรียนของวันนี้
+    result: คะแนนของบทถูกบันทึก
+    exceptions:
+    - ตรวจคำขอไม่ผ่าน → 403, 415, 401, 413 หรือ 400 ตามกติกาการเขียนของเจ้าของ
+    - slug ไม่ใช่บทที่เปิด หรือ answers ไม่ใช่ object → 400
+    - cell ใช้ไม่ได้ → 503 หรือ 502; คำตอบยังอยู่ใน browser และส่งใหม่เมื่อมีการเปลี่ยนครั้งถัดไป
+    - browser เก็บข้อมูลไม่ได้ → ไม่ sync
+    details:
+    - หน่วงการส่ง 1200 มิลลิวินาที
+    - ออกจากหน้า → ส่งที่ค้างทันที (keepalive)
+    - challenge_key คือ security-lab/{slug}; ถ้าซ้ำใช้ id ต่ำสุด
+    - หนึ่งงานเรียนต่อบทต่อวัน (เวลาไทย)
+    - สถานะ completed เมื่อถูกครบ ไม่ครบเป็น in_progress
+    - เวลาที่จบครั้งแรกถูกเก็บไว้ และถูกล้างถ้ากลับเป็น in_progress
+    rules:
+    - BR-02
+    data:
+    - Learning API (อ่าน)
+    - Learning API (เขียน)
+    screens:
+    - app/learn/[slug]/page.tsx
+    api:
+    - POST /api/owner/learning/progress
+    code:
+    - modules/learn/progress.ts::pushAnswers
+    - lib/cells/action-route.ts::ownerAction
+    - lib/cells/learning.ts::LearningClient
+    - lib/cells/learning.ts::cleanAnswers
+    tests:
+    - tests/learn.test.ts::keeps only real answers and scores against the key
+    - tests/learn.test.ts::creates the chapter challenge and today
+    - tests/learn.test.ts::updates today
+    - tests/learn.test.ts::converges on the lowest challenge id and keeps the first completion time
+    status: ใช้งานในโค้ด
+  - id: FL-048
+    name: ล้างคำตอบแบบทดสอบ
+    actor: เจ้าของ
+    trigger: กดปุ่มเริ่มใหม่ของแบบทดสอบ
+    steps:
+    - ผู้เรียนล้างคำตอบ
+    - เก็บใน browser
+    - รอแล้วส่ง POST ไป server
+    - server ตรวจ session บทเรียน และคำตอบ แล้วให้คะแนนใหม่เอง
+    - สร้าง challenge ของบทถ้ายังไม่มี
+    - สร้างหรืออัปเดตงานเรียนของวันนี้
+    result: คำตอบของบทว่าง
+    exceptions:
+    - ตรวจคำขอไม่ผ่าน → 403, 415, 401, 413 หรือ 400 ตามกติกาการเขียนของเจ้าของ
+    - slug ไม่ใช่บทที่เปิด หรือ answers ไม่ใช่ object → 400
+    - cell ใช้ไม่ได้ → 503 หรือ 502; คำตอบยังอยู่ใน browser และส่งใหม่เมื่อมีการเปลี่ยนครั้งถัดไป
+    - browser เก็บข้อมูลไม่ได้ → ไม่ sync
+    details:
+    - answers ว่างหมายถึงล้าง
+    - หน่วงการส่ง 300 มิลลิวินาที
+    - ออกจากหน้า → ส่งที่ค้างทันที (keepalive)
+    - challenge_key คือ security-lab/{slug}; ถ้าซ้ำใช้ id ต่ำสุด
+    - หนึ่งงานเรียนต่อบทต่อวัน (เวลาไทย)
+    - สถานะ completed เมื่อถูกครบ ไม่ครบเป็น in_progress
+    - เวลาที่จบครั้งแรกถูกเก็บไว้ และถูกล้างถ้ากลับเป็น in_progress
+    rules:
+    - BR-02
+    data:
+    - Learning API (อ่าน)
+    - Learning API (เขียน)
+    screens:
+    - app/learn/[slug]/page.tsx
+    api:
+    - POST /api/owner/learning/progress
+    code:
+    - modules/learn/progress.ts::pushAnswers
+    - lib/cells/action-route.ts::ownerAction
+    - lib/cells/learning.ts::LearningClient
+    - lib/cells/learning.ts::cleanAnswers
+    tests:
+    - tests/learn.test.ts::keeps only real answers and scores against the key
+    status: ใช้งานในโค้ด
+- id: M12
+  name: คลังความรู้
+  purpose: ค้นและอ่านเอกสารความรู้ของเจ้าของ
+  flows:
+  - id: FL-049
+    name: ดูและค้นเอกสาร
+    actor: เจ้าของ
+    trigger: เปิด /knowledge หรือกดค้น
+    steps:
+    - ตรวจ session ของหน้า
+    - เรียกรายการเอกสารผ่าน proxy
+    - พิมพ์คำค้นหรือเลือกหมวดและตัวกรอง
+    - แสดงผลพร้อมจำนวน
+    result: เห็นเอกสารที่ตรง
+    exceptions:
+    - 401 → แสดงช่องใส่ token
+    - อ่านไม่ได้ → เปิดคลังไม่ได้ พร้อมปุ่มลองใหม่
+    details:
+    - หน้าละ 30 มีแบ่งหน้า
+    - คำค้นไม่เกิน 120 ตัวอักษร
+    - 'ตัวกรอง: root_area, document_type, status, tag; เปลี่ยนตัวกรองแล้วกลับหน้าแรก'
+    - ว่าง → ยังไม่พบเอกสารที่ตรงกัน
+    rules:
+    - BR-02
+    data:
+    - Knowledge API (อ่าน)
+    screens:
+    - app/knowledge/page.tsx
+    api:
+    - GET /api/knowledge/v1/knowledge
+    code:
+    - modules/knowledge/client.tsx::KnowledgeClient
+    - modules/knowledge/api.ts::getOverview
+    tests:
+    - tests/metadata-views.test.tsx::shows the heading and one document row
+    status: ใช้งานในโค้ด
+  - id: FL-050
+    name: เปิดอ่านเอกสาร
+    actor: เจ้าของ
+    trigger: กดเอกสารในรายการ
+    steps:
+    - เลือกเอกสาร
+    - เรียกรายละเอียดด้วย path
+    - แสดงเนื้อหาและเอกสารเกี่ยวข้อง
+    result: เห็นรายละเอียดเอกสาร
+    exceptions:
+    - 401 → ขอ token ใหม่
+    - เปิดไม่ได้ → แสดงข้อความผิดพลาด
+    details:
+    - 'เอกสารเกี่ยวข้อง: parent, related, child'
+    - จอแคบเลื่อนไปที่รายละเอียดให้
+    rules:
+    - BR-02
+    data:
+    - Knowledge API (อ่าน)
+    screens:
+    - app/knowledge/page.tsx
+    api:
+    - GET /api/knowledge/v1/knowledge/document
+    code:
+    - modules/knowledge/api.ts::getDetail
+    tests: []
+    status: ใช้งานในโค้ด
+  - id: FL-051
+    name: คัดลอก path เอกสาร
+    actor: เจ้าของ
+    trigger: กดปุ่มคัดลอก
+    steps:
+    - กดปุ่มคัดลอกของเอกสารที่เปิดอยู่
+    - คัดลอก path ลง clipboard
+    - แสดงข้อความว่าคัดลอกแล้ว
+    result: path อยู่ใน clipboard
+    exceptions:
+    - คัดลอกไม่ได้ → บอกให้เลือกคัดลอกเอง
+    details: []
+    rules:
+    - BR-02
+    data: []
+    screens:
+    - app/knowledge/page.tsx
+    api: []
+    code:
+    - modules/knowledge/client.tsx::KnowledgeClient
+    tests: []
+    status: ใช้งานในโค้ด
+- id: M13
+  name: บัญชี การเชื่อมต่อ และบริการ SaaS
+  purpose: ดูทะเบียนบัญชี แอปที่เชื่อมได้ และบริการ SaaS
+  flows:
+  - id: FL-052
+    name: ดูและค้นทะเบียนบัญชี
+    actor: เจ้าของ
+    trigger: เปิด /accounts หรือเปลี่ยนตัวกรอง
+    steps:
+    - ตรวจ session ของหน้า
+    - เรียกข้อมูลผ่าน proxy
+    - เลือกคำค้นและตัวกรอง
+    - แสดงผล
+    result: เห็นบัญชีที่ตรงตัวกรอง
+    exceptions:
+    - 401 → แสดงช่องใส่ token แต่ proxy ทิ้ง token ของ browser จึงไม่มีผล
+    - อ่านไม่ได้ → แสดงข้อความผิดพลาด
+    details:
+    - คำค้นไม่เกิน 80 ตัวอักษร; กรอง status, platform, kind (identity, brand, existing)
+    - 'สถานะ: active, setup, planned, needs-verification, paused, retired'
+    - บัญชีนิรนามแสดงเฉพาะจำนวน
+    - มีปุ่มล้างและรีเฟรช
+    - ว่าง → ไม่พบบัญชีที่ตรงกัน
+    rules:
+    - BR-02
+    data:
+    - accounts API (อ่าน)
+    screens:
+    - app/accounts/page.tsx
+    api:
+    - GET /api/accounts/v1/accounts
+    code:
+    - modules/accounts/client.tsx::AccountsClient
+    - modules/accounts/api.ts::getOverview
+    tests:
+    - tests/metadata-views.test.tsx::shows the heading and one account row
+    status: ใช้งานในโค้ด
+  - id: FL-053
+    name: ดูและค้นแอปที่เชื่อมต่อ
+    actor: เจ้าของ
+    trigger: เปิด /integrations หรือเปลี่ยนตัวกรอง
+    steps:
+    - ตรวจ session ของหน้า
+    - เรียกข้อมูลผ่าน proxy
+    - เลือกคำค้นและตัวกรอง
+    - แสดงผล
+    result: เห็นแอปที่ตรงตัวกรอง
+    exceptions:
+    - 401 → แสดงช่องใส่ token แต่ proxy ทิ้ง token ของ browser จึงไม่มีผล
+    - อ่านไม่ได้ → แสดงข้อความผิดพลาด
+    details:
+    - กรอง q, status (live, mcp_only, paused, planned), category
+    - ลิงก์เอกสาร API เปิดแท็บใหม่
+    - ว่าง → ไม่พบแอปที่ตรงกัน
+    rules:
+    - BR-02
+    data:
+    - integrations API (อ่าน)
+    screens:
+    - app/integrations/page.tsx
+    api:
+    - GET /api/integrations/v1/integrations
+    code:
+    - modules/integrations/client.tsx::IntegrationsClient
+    - modules/integrations/api.ts::getOverview
+    tests:
+    - tests/metadata-views.test.tsx::shows the heading and one app card
+    status: ใช้งานในโค้ด
+  - id: FL-054
+    name: ดูและค้นบริการ SaaS
+    actor: เจ้าของ
+    trigger: เปิด /saas หรือเปลี่ยนตัวกรอง
+    steps:
+    - ตรวจ session ของหน้า
+    - เรียกข้อมูลผ่าน proxy
+    - เลือกคำค้นและตัวกรอง
+    - แสดงผล
+    result: เห็นบริการที่ตรงตัวกรอง
+    exceptions:
+    - 401 → แสดงช่องใส่ token แต่ proxy ทิ้ง token ของ browser จึงไม่มีผล
+    - อ่านไม่ได้ → แสดงข้อความผิดพลาด
+    details:
+    - กรอง q, category, card (no_card, card_required, verify), commercial (yes, verify)
+    - หน้าละ 30; เปลี่ยนตัวกรองแล้วกลับหน้าแรก
+    - มีกราฟหมวด 14 อันดับ แท็บชุดเริ่มต้น และแถวที่ขยายได้
+    - ว่าง → ไม่พบบริการที่ตรงกัน
+    rules:
+    - BR-02
+    data:
+    - saas API (อ่าน)
+    screens:
+    - app/saas/page.tsx
+    api:
+    - GET /api/saas/v1/saas
+    code:
+    - modules/saas/client.tsx::SaasClient
+    - modules/saas/api.ts::getOverview
+    tests:
+    - tests/metadata-views.test.tsx::shows the heading and one service row
+    status: ใช้งานในโค้ด
+- id: M14
+  name: โควตาการใช้ AI
+  purpose: ให้เจ้าของดูโควตาเครื่องมือ AI และรับการเตือน (ซ่อนจากเมนู)
+  flows:
+  - id: FL-055
+    name: ดูโควตา
+    actor: เจ้าของ
+    trigger: เปิด /ai-usage
+    steps:
+    - ตรวจ session ของหน้า
+    - เรียกข้อมูลโควตา
+    - ตรวจรูปแบบคำตอบ
+    - แสดงสถานะแต่ละผู้ให้บริการ
+    result: เห็นโควตาที่เหลือและเวลารีเซ็ต
+    exceptions:
+    - 401 → ลิงก์เข้าสู่ระบบ
+    - 403 → แสดงข้อความ
+    - คำตอบผิดรูปแบบ → ถือเป็น 502
+    - ต่อไม่ได้หรือเกิน 12 วินาที → ข้อความผิดพลาด
+    details:
+    - ผู้ให้บริการต้องมี claude และ codex เท่านั้น; ช่วงโควตาไม่เกิน 20
+    - ข้อมูลสดเมื่ออายุไม่เกิน 15 นาที
+    - ใกล้หมดเมื่อเหลือไม่เกิน 15%; หมดเมื่อใช้ 100 หรือเหลือ 0
+    - บริการนี้เป็นตัวเลือก ไม่นับในสถานะ ready
+    rules:
+    - BR-02
+    data:
+    - AI Usage API (อ่าน)
+    screens:
+    - app/ai-usage/page.tsx
+    api:
+    - GET /api/ai-usage/v1/ai-usage
+    code:
+    - modules/ai-usage/client.tsx::AiUsageClient
+    - modules/ai-usage/api.ts::getOverview
+    tests:
+    - modules/ai-usage/api.test.ts::uses the guarded proxy without sending caller credentials or caching quota responses
+    - modules/ai-usage/api.test.ts::distinguishes available, low, exhausted, unknown and expired quota
+    - modules/ai-usage/api.test.ts::reports offline, malformed JSON and expired login safely in Thai
+    status: ใช้งานในโค้ด
+  - id: FL-056
+    name: รีเฟรชโควตา
+    actor: ระบบหรือเจ้าของ
+    trigger: ครบ 60 วินาทีขณะหน้าเปิดให้เห็น หรือกดรีเฟรช
+    steps:
+    - เรียกข้อมูลใหม่
+    - อัปเดตนาฬิกานับถอยหลัง
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: ข้อมูลบนหน้าเป็นปัจจุบันขึ้น
+    exceptions:
+    - ล้มเหลว → แสดงข้อความผิดพลาด
+    details:
+    - ดึงทุก 60 วินาทีเฉพาะเมื่อมองเห็นหน้า; นาฬิกาเดินทุก 15 วินาที
+    rules:
+    - BR-02
+    data:
+    - AI Usage API (อ่าน)
+    screens:
+    - app/ai-usage/page.tsx
+    api:
+    - GET /api/ai-usage/v1/ai-usage
+    code:
+    - modules/ai-usage/client.tsx::AiUsageClient
+    - modules/ai-usage/api.ts::getOverview
+    tests: []
+    status: ใช้งานในโค้ด
+  - id: FL-057
+    name: เปิดและรับการเตือนโควตาบน browser
+    actor: เจ้าของ
+    trigger: เจ้าของกดเปิดการแจ้งเตือน แล้วระบบพบเตือนใหม่
+    steps:
+    - ขอสิทธิ์แจ้งเตือนจาก browser
+    - จำค่าเปิดใน browser
+    - เมื่อพบเตือนใหม่ที่ข้อมูลยังสด ส่งแจ้งเตือน
+    - จดรอบที่เตือนแล้ว
+    result: ได้การแจ้งเตือนหนึ่งครั้งต่อรอบ
+    exceptions:
+    - ไม่ได้รับสิทธิ์ → ไม่แจ้ง
+    - ส่งไม่สำเร็จ → ไม่จดว่าส่งแล้ว
+    details:
+    - ทำงานเฉพาะตอนหน้าเปิดอยู่
+    - ไม่เตือนเมื่อสถานะ stale, error, not_connected
+    - ไม่เตือนให้รีบใช้เมื่อมีโควตาอื่นหมดแล้ว
+    - เก็บใน localStorage เฉพาะรหัสรอบ
+    rules: []
+    data: []
+    screens:
+    - app/ai-usage/page.tsx
+    api: []
+    code:
+    - modules/ai-usage/api.ts::notifyFreshAlerts
+    - modules/ai-usage/api.ts::readNotificationLedger
+    - modules/ai-usage/api.ts::activeAlerts
+    tests:
+    - modules/ai-usage/api.test.ts::persists only cycle IDs and expires them after reset
+    - modules/ai-usage/api.test.ts::allows the same kind in a new reset cycle and a separate low-quota warning
+    - modules/ai-usage/api.test.ts::never notifies from provider status %s
+    status: ใช้งานในโค้ด
+- id: M15
+  name: ภาพรวมคลาวด์
+  purpose: ดูทรัพยากรคลาวด์แบบอ่านอย่างเดียว (ซ่อนจากเมนู)
+  flows:
+  - id: FL-058
+    name: ดูภาพรวมคลาวด์
+    actor: เจ้าของ
+    trigger: เปิด /cloud
+    steps:
+    - ตรวจ session ของหน้า
+    - อ่าน usage แบบ live=false และนโยบายการกระทำ
+    - แสดง inventory และยอดสรุป
+    result: เห็นข้อมูลคลาวด์
+    exceptions:
+    - อ่านไม่ได้ → Cloud API เชื่อมต่อไม่สำเร็จ พร้อมปุ่มลองอีกครั้ง
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - ค่าเริ่มต้น live=false
+    - มีลิงก์ไปแดชบอร์ดเดิม (NEXT_PUBLIC_DASHBOARD_ORIGIN)
+    - ว่าง → ยังไม่มี provider inventory
+    rules:
+    - BR-02
+    data:
+    - Cloud API (อ่าน)
+    screens:
+    - app/cloud/page.tsx
+    api:
+    - GET /api/cloud/v1/cloud/usage
+    - GET /api/cloud/v1/paas/actions
+    code:
+    - modules/cloud/client.tsx::CloudClient
+    - modules/cloud/api.ts::getUsage
+    - modules/cloud/api.ts::getActionPolicy
+    tests: []
+    status: รอเงื่อนไข
+  - id: FL-059
+    name: อ่านคลาวด์แบบสด
+    actor: เจ้าของ
+    trigger: ติ๊ก live read แล้วกดรีเฟรช
+    steps:
+    - เลือก live read
+    - กดรีเฟรช
+    - อ่าน usage แบบ live=true
+    result: เห็นข้อมูลคลาวด์
+    exceptions:
+    - อ่านไม่ได้ → Cloud API เชื่อมต่อไม่สำเร็จ พร้อมปุ่มลองอีกครั้ง
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - ติ๊กอย่างเดียวยังไม่โหลดใหม่
+    - ไม่มีคำสั่งแก้ไขจาก browser
+    rules:
+    - BR-02
+    data:
+    - Cloud API (อ่าน)
+    screens:
+    - app/cloud/page.tsx
+    api:
+    - GET /api/cloud/v1/cloud/usage
+    - GET /api/cloud/v1/paas/actions
+    code:
+    - modules/cloud/client.tsx::CloudClient
+    - modules/cloud/api.ts::getUsage
+    - modules/cloud/api.ts::getActionPolicy
+    tests: []
+    status: รอเงื่อนไข
+- id: M16
+  name: ศูนย์งานผลิต (production)
+  purpose: จัดการไฟล์ผลงาน โปรเจกต์ และสายงานอัตโนมัติ (ซ่อนจากเมนู)
+  flows:
+  - id: FL-060
+    name: เปิดศูนย์งานผลิต
+    actor: เจ้าของ
+    trigger: เปิด /production
+    steps:
+    - ตรวจ session ของหน้า
+    - อ่าน health และ registry
+    - แสดงแท็บ library, projects, flows, routes
+    result: เห็นสถานะ hub และแท็บ
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    rules:
+    - BR-02
+    data:
+    - Production hub (อ่าน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - GET /api/production/v1/health
+    - GET /api/production/v1/registry
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests: []
+    status: รอเงื่อนไข
+  - id: FL-061
+    name: ค้นคลังผลงาน
+    actor: เจ้าของ
+    trigger: เปิดแท็บ library หรือเลือกตัวกรอง
+    steps:
+    - เลือกชนิด เครื่องมือ หรือโปรเจกต์
+    - เรียกรายการ
+    - แสดงผล
+    result: เห็นผลงานที่ตรง
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - ตัวกรอง kind, tool, project
+    rules:
+    - BR-02
+    data:
+    - Production hub (อ่าน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - GET /api/production/v1/artifacts
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests:
+    - modules/production/api.test.ts::builds artifact filters into the query string
+    status: รอเงื่อนไข
+  - id: FL-062
+    name: ดูรายละเอียดผลงานและที่มา
+    actor: เจ้าของ
+    trigger: กดผลงาน
+    steps:
+    - อ่านรายละเอียด
+    - อ่านสายที่มา
+    - แสดงตัวอย่างหรือดาวน์โหลด
+    result: เห็นข้อมูล ที่มา และตัวอย่าง
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - อ้างผลงานด้วย sha
+    rules:
+    - BR-02
+    data:
+    - Production hub (อ่าน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - GET /api/production/v1/artifacts/{sha}
+    - GET /api/production/v1/artifacts/{sha}/lineage
+    - GET /api/production/v1/artifacts/{sha}/content
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests: []
+    status: รอเงื่อนไข
+  - id: FL-063
+    name: ส่งผลงานไปเครื่องมืออื่น
+    actor: เจ้าของ
+    trigger: กดส่งในรายละเอียดผลงาน
+    steps:
+    - เลือกปลายทางและพารามิเตอร์
+    - ส่งคำสั่ง
+    - ถ้าเป็นงาน ถามสถานะทุก 1.5 วินาที
+    - แสดงผล
+    result: งานส่งเสร็จหรือแจ้งล้มเหลว
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - 'body: artifact_id, to, params, with'
+    - หน้าจอไม่ส่ง dry_run
+    rules:
+    - BR-02
+    data:
+    - Production hub (อ่าน)
+    - Production hub (เขียน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - POST /api/production/v1/send
+    - GET /api/production/v1/jobs/{id}
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests:
+    - modules/production/api.test.ts::sends artifacts and polls job status
+    status: รอเงื่อนไข
+  - id: FL-064
+    name: ดูรายการโปรเจกต์ผลิต
+    actor: เจ้าของ
+    trigger: เปิดแท็บ projects
+    steps:
+    - อ่านรายการ
+    - แสดงผล
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นโปรเจกต์ทั้งหมด
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    rules:
+    - BR-02
+    data:
+    - Production hub (อ่าน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - GET /api/production/v1/projects
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests: []
+    status: รอเงื่อนไข
+  - id: FL-065
+    name: สร้างโปรเจกต์ผลิต
+    actor: เจ้าของ
+    trigger: กดสร้างโปรเจกต์
+    steps:
+    - กรอก id ชื่อ และลูกค้า
+    - ตรวจรูปแบบ id
+    - ส่งคำสั่งสร้าง
+    result: มีโปรเจกต์ใหม่
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - id ต้องตรง [a-z0-9]+(-[a-z0-9]+)*
+    - ไม่ใส่ชื่อใช้ id; ลูกค้าไม่บังคับ
+    rules:
+    - BR-02
+    data:
+    - Production hub (เขียน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - POST /api/production/v1/projects
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests: []
+    status: รอเงื่อนไข
+  - id: FL-066
+    name: ดูรายละเอียดโปรเจกต์
+    actor: เจ้าของ
+    trigger: กดโปรเจกต์
+    steps:
+    - อ่านโปรเจกต์
+    - แสดงผลงานและสถานะรีวิว
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นรายละเอียดและสถานะ
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    rules:
+    - BR-02
+    data:
+    - Production hub (อ่าน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - GET /api/production/v1/projects/{slug}
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests: []
+    status: รอเงื่อนไข
+  - id: FL-067
+    name: 'รีวิว: ส่งให้รีวิว'
+    actor: เจ้าของ
+    trigger: กดปุ่มเปลี่ยนสถานะรีวิว
+    steps:
+    - เลือกผลงานในโปรเจกต์
+    - กดสถานะถัดไปที่อนุญาต
+    - ส่งคำสั่งรีวิว
+    result: สถานะ draft หรือ changes_requested → in_review
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - delivered เปลี่ยนต่อไม่ได้
+    rules:
+    - BR-02
+    data:
+    - Production hub (เขียน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - POST /api/production/v1/projects/{slug}/review
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests:
+    - modules/production/api.test.ts::mirrors hub review transitions
+    status: รอเงื่อนไข
+  - id: FL-068
+    name: 'รีวิว: อนุมัติ'
+    actor: เจ้าของ
+    trigger: กดปุ่มเปลี่ยนสถานะรีวิว
+    steps:
+    - เลือกผลงานในโปรเจกต์
+    - กดสถานะถัดไปที่อนุญาต
+    - ส่งคำสั่งรีวิว
+    result: สถานะ draft หรือ in_review → approved
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - delivered เปลี่ยนต่อไม่ได้
+    rules:
+    - BR-02
+    data:
+    - Production hub (เขียน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - POST /api/production/v1/projects/{slug}/review
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests:
+    - modules/production/api.test.ts::mirrors hub review transitions
+    status: รอเงื่อนไข
+  - id: FL-069
+    name: 'รีวิว: ขอให้แก้'
+    actor: เจ้าของ
+    trigger: กดปุ่มเปลี่ยนสถานะรีวิว
+    steps:
+    - เลือกผลงานในโปรเจกต์
+    - กดสถานะถัดไปที่อนุญาต
+    - ส่งคำสั่งรีวิว
+    result: สถานะ in_review หรือ approved → changes_requested
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - delivered เปลี่ยนต่อไม่ได้
+    rules:
+    - BR-02
+    data:
+    - Production hub (เขียน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - POST /api/production/v1/projects/{slug}/review
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests:
+    - modules/production/api.test.ts::mirrors hub review transitions
+    status: รอเงื่อนไข
+  - id: FL-070
+    name: 'รีวิว: กลับเป็นร่าง'
+    actor: เจ้าของ
+    trigger: กดปุ่มเปลี่ยนสถานะรีวิว
+    steps:
+    - เลือกผลงานในโปรเจกต์
+    - กดสถานะถัดไปที่อนุญาต
+    - ส่งคำสั่งรีวิว
+    result: สถานะ changes_requested → draft
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - delivered เปลี่ยนต่อไม่ได้
+    rules:
+    - BR-02
+    data:
+    - Production hub (เขียน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - POST /api/production/v1/projects/{slug}/review
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests:
+    - modules/production/api.test.ts::mirrors hub review transitions
+    status: รอเงื่อนไข
+  - id: FL-071
+    name: 'รีวิว: ทำเครื่องหมายส่งมอบ'
+    actor: เจ้าของ
+    trigger: กดปุ่มเปลี่ยนสถานะรีวิว
+    steps:
+    - เลือกผลงานในโปรเจกต์
+    - กดสถานะถัดไปที่อนุญาต
+    - ส่งคำสั่งรีวิว
+    result: สถานะ approved → delivered
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - delivered เปลี่ยนต่อไม่ได้
+    rules:
+    - BR-02
+    data:
+    - Production hub (เขียน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - POST /api/production/v1/projects/{slug}/review
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests:
+    - modules/production/api.test.ts::mirrors hub review transitions
+    status: รอเงื่อนไข
+  - id: FL-072
+    name: จัดแพ็กส่งมอบ
+    actor: เจ้าของ
+    trigger: กดจัดแพ็ก
+    steps:
+    - ตรวจว่ามีผลงานที่อนุมัติแล้ว
+    - ส่งคำสั่งจัดแพ็ก
+    - แสดงผล
+    result: hub สร้างแพ็กส่งมอบ
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - ปุ่มปิดเมื่อไม่มีผลงาน approved
+    - เส้นทาง assign เปิดไว้ใน proxy แต่หน้าจอไม่ใช้
+    rules:
+    - BR-02
+    data:
+    - Production hub (เขียน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - POST /api/production/v1/projects/{slug}/package
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests: []
+    status: รอเงื่อนไข
+  - id: FL-073
+    name: ดูสายงาน (flows)
+    actor: เจ้าของ
+    trigger: เปิดแท็บ flows หรือกดรายการ
+    steps:
+    - อ่านรายการ
+    - อ่านรายละเอียดและสถานะขั้น
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: เห็นความคืบหน้าของสายงาน
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    rules:
+    - BR-02
+    data:
+    - Production hub (อ่าน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - GET /api/production/v1/flows
+    - GET /api/production/v1/flows/{id}
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    - modules/production/api.ts::stepState
+    tests: []
+    status: รอเงื่อนไข
+  - id: FL-074
+    name: เริ่มสายงานจาก template
+    actor: เจ้าของ
+    trigger: เลือก template แล้วกดเริ่ม
+    steps:
+    - อ่านรายการ template
+    - กรอกค่า
+    - ส่งคำสั่งเริ่ม
+    result: มีสายงานใหม่
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    rules:
+    - BR-02
+    data:
+    - Production hub (อ่าน)
+    - Production hub (เขียน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - GET /api/production/v1/flow-templates
+    - POST /api/production/v1/flow-templates/{id}
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests:
+    - modules/production/api.test.ts::lists flow templates and starts one without JSON
+    status: รอเงื่อนไข
+  - id: FL-075
+    name: เริ่มสายงานจาก JSON
+    actor: เจ้าของ
+    trigger: วาง JSON แล้วกดส่ง
+    steps:
+    - หน้าจอตรวจว่าเป็น JSON
+    - ส่ง hub-flow.v1
+    - แปลข้อผิดพลาดเป็นภาษาไทย
+    result: มีสายงานใหม่
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    - JSON ผิด → แจ้งก่อนส่ง
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    rules:
+    - BR-02
+    data:
+    - Production hub (เขียน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - POST /api/production/v1/flows
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    - modules/production/api.ts::translateFlowError
+    tests:
+    - modules/production/api.test.ts::posts flow definitions and resumes by id
+    - modules/production/api.test.ts::translates validate_flow problems into Thai
+    status: รอเงื่อนไข
+  - id: FL-076
+    name: สั่งสายงานเดินต่อ
+    actor: เจ้าของ
+    trigger: กดปุ่ม resume
+    steps:
+    - ตรวจว่าสถานะเดินต่อได้
+    - ส่งคำสั่ง resume
+    - แสดงผลบนหน้าจอตามข้อมูลที่ได้
+    result: สายงานเดินต่อ
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - เดินต่อได้เมื่อ pending, waiting_approval, failed
+    rules:
+    - BR-02
+    data:
+    - Production hub (เขียน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - POST /api/production/v1/flows/{id}/resume
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests:
+    - modules/production/api.test.ts::posts flow definitions and resumes by id
+    status: รอเงื่อนไข
+  - id: FL-077
+    name: ค้นเส้นทางแปลงรูปแบบ
+    actor: เจ้าของ
+    trigger: เปิดแท็บ routes แล้วเลือกต้นทางและปลายทาง
+    steps:
+    - อ่านรูปแบบและ runtime
+    - เลือกต้นทางปลายทาง
+    - ค้นเส้นทาง
+    result: เห็นเส้นทางที่ทำได้
+    exceptions:
+    - hub ตอบผิดพลาด → แสดงข้อความของ hub
+    details:
+    - แบบ hosted ไม่มี token ของบริการนี้ จึงได้ 503 service_auth_unavailable ใช้ได้เฉพาะ local demo กับ backend loopback
+    - ค้นเฉพาะที่ทำแล้ว (implemented_only=1)
+    rules:
+    - BR-02
+    data:
+    - Production hub (อ่าน)
+    screens:
+    - app/production/page.tsx
+    api:
+    - GET /api/production/v1/formats
+    - GET /api/production/v1/runtimes
+    - GET /api/production/v1/path
+    code:
+    - modules/production/client.tsx::ConsoleClient
+    tests:
+    - modules/production/api.test.ts::builds the path query
+    status: รอเงื่อนไข
+- id: M17
+  name: ความยินยอม การวัดผล และการรายงานข้อผิดพลาด
+  purpose: ให้เจ้าของเลือกเรื่องการเก็บสถิติ และเก็บข้อผิดพลาดแบบตัดข้อมูลส่วนตัว
+  flows:
+  - id: FL-078
+    name: อนุญาตการเก็บสถิติ
+    actor: เจ้าของ
+    trigger: กด อนุญาต (Allow)
+    steps:
+    - แสดงแถบขอความยินยอมเมื่อยังไม่เคยเลือก
+    - กด อนุญาต (Allow)
+    - จำคำตอบใน browser
+    - โหลด PostHog
+    result: เริ่มโหลดและเก็บเหตุการณ์ที่อนุญาต
+    exceptions:
+    - อ่านหรือเขียน storage ไม่ได้ → ถือว่ายังไม่ยินยอม
+    details:
+    - เปิดเมื่อ NEXT_PUBLIC_ANALYTICS_ENABLED=true และมี NEXT_PUBLIC_POSTHOG_KEY
+    - ปุ่มสองปุ่มหน้าตาเท่ากัน
+    rules:
+    - BR-06
+    data: []
+    screens: []
+    api: []
+    code:
+    - components/analytics/consent-banner.tsx::ConsentBanner
+    - lib/browser-analytics.ts::createAnalytics
+    - lib/browser-analytics.ts::readConsent
+    tests:
+    - tests/consent-banner.test.tsx::buttons call back with the choice
+    status: รอเงื่อนไข
+  - id: FL-079
+    name: ปฏิเสธการเก็บสถิติ
+    actor: เจ้าของ
+    trigger: กด ไม่อนุญาต (Decline)
+    steps:
+    - แสดงแถบขอความยินยอมเมื่อยังไม่เคยเลือก
+    - กด ไม่อนุญาต (Decline)
+    - จำคำตอบใน browser
+    - ไม่โหลดตัวเก็บสถิติ
+    result: ไม่โหลดและไม่ส่งอะไร
+    exceptions:
+    - อ่านหรือเขียน storage ไม่ได้ → ถือว่ายังไม่ยินยอม
+    details:
+    - เปิดเมื่อ NEXT_PUBLIC_ANALYTICS_ENABLED=true และมี NEXT_PUBLIC_POSTHOG_KEY
+    - ปุ่มสองปุ่มหน้าตาเท่ากัน
+    rules:
+    - BR-06
+    data: []
+    screens: []
+    api: []
+    code:
+    - components/analytics/consent-banner.tsx::ConsentBanner
+    - lib/browser-analytics.ts::createAnalytics
+    - lib/browser-analytics.ts::readConsent
+    tests:
+    - tests/browser-analytics.test.ts::nothing after decline, and the choice is remembered
+    - 'tests/browser-analytics.test.ts::nothing before consent: nothing loads, nothing is sent, nothing is queued'
+    status: รอเงื่อนไข
+  - id: FL-080
+    name: เปลี่ยนหรือถอนความยินยอม
+    actor: เจ้าของ
+    trigger: กดลิงก์ Analytics choices
+    steps:
+    - เปิดแถบเลือกอีกครั้ง
+    - เลือกคำตอบใหม่
+    - ถ้าถอน ให้ opt out และ reset
+    result: คำตอบใหม่มีผล
+    exceptions: []
+    details:
+    - เปิดเมื่อ NEXT_PUBLIC_ANALYTICS_ENABLED=true และมี NEXT_PUBLIC_POSTHOG_KEY
+    rules:
+    - BR-06
+    data: []
+    screens: []
+    api: []
+    code:
+    - components/analytics/consent-banner.tsx::ConsentChoicesLink
+    - lib/posthog-adapter.ts::loadPostHog
+    tests:
+    - tests/consent-banner.test.tsx::control reopens the banner
+    - tests/browser-analytics.test.ts::withdrawing consent opts out and stops sending
+    status: รอเงื่อนไข
+  - id: FL-081
+    name: บันทึกการเปิดหน้าและผลการกระทำ
+    actor: ระบบ
+    trigger: เปลี่ยนหน้า หรือบันทึกงานและนิสัย
+    steps:
+    - ตรวจความยินยอม
+    - ตัด id และ query ออกจากเส้นทาง
+    - ส่งเฉพาะเหตุการณ์และค่าที่อนุญาต
+    - หน้า /login ลืมตัวตน
+    result: มีสถิติที่ไม่มีเนื้อหาส่วนตัว
+    exceptions:
+    - ยังไม่ยินยอม → ไม่ส่ง
+    details:
+    - 'เหตุการณ์: page view, habit_logged, task_status_changed, owner_write_failed'
+    - 'reason: network, server_error, client_error'
+    - ไม่มี autocapture และไม่อัดหน้าจอ
+    - host ค่าเริ่มต้นเป็นเขต EU
+    rules:
+    - BR-06
+    data: []
+    screens: []
+    api: []
+    code:
+    - components/analytics/analytics-provider.tsx::AnalyticsProvider
+    - lib/browser-analytics.ts::sanitizePath
+    - lib/posthog-adapter.ts::scrubCapture
+    - modules/cells/action-button.tsx::submitAction
+    tests:
+    - tests/browser-analytics.test.ts::drops titles, habit names, money amounts, notes, decision text, ids, URLs and unknown events
+    - tests/posthog-adapter.test.ts::before_send strips query strings
+    - tests/action-analytics.test.ts::habit_logged after a successful habit log
+    - tests/action-analytics.test.ts::task_status_changed after a successful status change
+    - tests/action-analytics.test.ts::owner_write_failed with server_error / client_error / network, and never the message
+    status: รอเงื่อนไข
+  - id: FL-082
+    name: รายงานข้อผิดพลาด
+    actor: ระบบ
+    trigger: เกิด error ฝั่ง server หรือ browser
+    steps:
+    - จับ error
+    - เก็บเฉพาะ field ที่อนุญาต
+    - ลบ email และย่อ URL เหลือ origin
+    - ส่งไป Sentry
+    result: มีรายงาน error ที่ตัดข้อมูลแล้ว
+    exceptions:
+    - ไม่มี DSN → ไม่ส่ง
+    details:
+    - เปิดเมื่อมี NEXT_PUBLIC_SENTRY_DSN
+    - ข้อความตัดที่ 500 ตัวอักษร
+    - ไม่ขึ้นกับการยินยอม analytics ในโค้ดที่อ่าน
+    rules: []
+    data: []
+    screens: []
+    api: []
+    code:
+    - instrumentation.ts::register
+    - lib/sentry.ts::sentryOptions
+    - lib/sentry.ts::scrubEvent
+    tests:
+    - tests/sentry.test.ts::keeps only an allowlist
+    - tests/sentry.test.ts::redacts URLs to their origin
+    status: รอเงื่อนไข
+- id: M18
+  name: งานอัตโนมัติของ repository
+  purpose: ให้ระบบพัฒนาโค้ดตามรายการงานเองโดยคนเป็นผู้อนุมัติ
+  flows:
+  - id: FL-083
+    name: ตรวจก่อนเริ่มรอบและหยุดพัก
+    actor: ตัวตั้งเวลา GitHub Actions
+    trigger: cron หรือ workflow_dispatch
+    steps:
+    - ตรวจว่ามี issue ติดป้าย autopilot:paused หรือไม่
+    - อ่านบัญชีงบจาก issue
+    - รัน npm test บน main
+    - ถ้าไม่ผ่านให้หยุดพัก
+    result: เริ่มรอบได้ หรือหยุดพัก
+    exceptions:
+    - มีป้าย paused → ไม่ทำงาน
+    - ล้มหรือ merge ไม่ได้ติดกัน 3 ครั้ง → หยุดพัก
+    - เกินงบหรือโควตา → ไม่รับงานเพิ่ม
+    details:
+    - ทำงานตามเวลาเมื่อ repo variable AUTOPILOT_ENABLED=true
+    - cron UTC 40 18 และ 40 21 ทุกวัน (01:40 และ 04:40 เวลาไทย) หรือสั่งเอง
+    - 'ต่อรอบ: 3 งาน, 3 ครั้งต่องาน, 50 นาที; งานละ 25 นาที'
+    - 'ต่อวัน: 6 งาน, เรียก AI 24 ครั้ง; มีเพดานค่าใช้จ่ายใน config'
+    - 'รอเงื่อนไข: ต้องเปิด AUTOPILOT_ENABLED (หรือสั่งรันเอง) และตั้งค่า secret ของ workflow'
+    rules: []
+    data:
+    - GitHub issues และ pull requests (อ่าน/เขียน)
+    screens: []
+    api: []
+    code:
+    - .autopilot/autopilot.py::main
+    - .autopilot/autopilot.py::preflight
+    - .autopilot/autopilot.py::pause
+    - .autopilot/autopilot.py::load_budget
+    tests:
+    - .autopilot/tests/test_ledger.py::test_failures_before_the_pause_do_not_count_oldest_first
+    - .autopilot/tests/test_ledger.py::test_outcomes_after_the_pause_count_newest_first
+    status: รอเงื่อนไข
+  - id: FL-084
+    name: ทำงานหนึ่งรายการแล้วเปิด PR
+    actor: autopilot
+    trigger: มี issue ป้าย autopilot:todo ที่งานก่อนหน้าปิดครบ
+    steps:
+    - เลือกตาม priority P0 ถึง P3
+    - AI ลงมือทำบน branch
+    - รัน test, typecheck, build
+    - AI อีกตัวรีวิว และตรวจภาพหน้าจอ
+    - เปิด PR รอคนอนุมัติ
+    - จดผลลงบัญชีงบ
+    result: มี PR รออนุมัติ
+    exceptions:
+    - ด่านไม่ผ่านหรือรีวิวพบ P0/P1 → blocked
+    - ต้องการคนตัดสิน → needs_human
+    details:
+    - ภาพตรวจที่ความกว้าง 375, 768, 1440
+    - ไม่ merge เอง
+    - ส่งแจ้งเตือน Telegram
+    - 'รอเงื่อนไข: ต้องเปิด AUTOPILOT_ENABLED (หรือสั่งรันเอง) และตั้งค่า secret ของ workflow'
+    rules: []
+    data:
+    - GitHub issues และ pull requests (อ่าน/เขียน)
+    screens: []
+    api: []
+    code:
+    - .autopilot/autopilot.py::work_task
+    - .autopilot/autopilot.py::finish_passed
+    - .autopilot/autopilot.py::finish_blocked
+    - .autopilot/autopilot.py::finish_needs_human
+    - .autopilot/autopilot.py::write_ledger
+    tests: []
+    status: รอเงื่อนไข
+  - id: FL-085
+    name: merge PR ที่คนอนุมัติแล้ว
+    actor: คนติดป้ายอนุมัติ แล้วรอบอัตโนมัติ
+    trigger: PR มีป้าย autopilot:approved
+    steps:
+    - ตรวจว่าคนเป็นผู้ติดป้าย
+    - ตรวจว่า Autopilot-Head ตรงกับ commit ล่าสุด
+    - ตรวจ CI ถ้ายังไม่มีให้สั่งรัน
+    - ตรวจโควตา deploy ของ Vercel
+    - merge
+    result: PR ถูก merge
+    exceptions:
+    - commit เปลี่ยน → ถอดป้าย
+    - CI ยังรันหรือยังไม่มี → รอ
+    - CI ล้ม → ถอดป้ายและคอมเมนต์
+    - โควตาเหลือน้อยกว่า 20 หรือไม่รู้ → เลื่อน
+    - branch protection ปฏิเสธ → ให้เจ้าของ merge
+    details:
+    - commit ของ autopilot/* ไม่ถูก deploy preview ตาม vercel.json
+    - 'รอเงื่อนไข: ต้องเปิด AUTOPILOT_ENABLED (หรือสั่งรันเอง) และตั้งค่า secret ของ workflow'
+    rules: []
+    data:
+    - GitHub issues และ pull requests (อ่าน/เขียน)
+    screens: []
+    api: []
+    code:
+    - .autopilot/autopilot.py::merge_approved_prs
+    - .autopilot/autopilot.py::ensure_pr_ci
+    - .autopilot/autopilot.py::approved_by_human
+    - .autopilot/autopilot.py::vercel_free
+    - .autopilot/autopilot.py::merge_branch
+    tests:
+    - .autopilot/tests/test_ci_gate.py::test_green_ci_merges
+    - .autopilot/tests/test_ci_gate.py::test_pending_ci_waits
+    - .autopilot/tests/test_ci_gate.py::test_missing_ci_is_dispatched_and_waits
+    - .autopilot/tests/test_ci_gate.py::test_failed_ci_removes_the_label_and_does_not_merge
+    status: รอเงื่อนไข
+  - id: FL-086
+    name: เสนองานใหม่เมื่อรายการว่าง
+    actor: autopilot
+    trigger: ไม่มีงาน todo ที่ทำได้
+    steps:
+    - ตรวจว่าไม่มีข้อเสนอค้าง
+    - AI เสนองาน
+    - สร้าง issue ป้าย autopilot:proposed
+    result: มีข้อเสนอรอคนเลือก
+    exceptions:
+    - มีข้อเสนอค้าง → ข้าม
+    details:
+    - ไม่เกิน 5 issue
+    - 'รอเงื่อนไข: ต้องเปิด AUTOPILOT_ENABLED (หรือสั่งรันเอง) และตั้งค่า secret ของ workflow'
+    rules: []
+    data:
+    - GitHub issues และ pull requests (อ่าน/เขียน)
+    screens: []
+    api: []
+    code:
+    - .autopilot/autopilot.py::plan
+    tests: []
+    status: รอเงื่อนไข
+  - id: FL-087
+    name: สั่งรอบอัตโนมัติด้วยมือ
+    actor: เจ้าของ repo
+    trigger: workflow_dispatch
+    steps:
+    - เลือกโหมด dry-run หรือ real
+    - เลือกจำนวนงาน
+    - รันสคริปต์
+    result: ได้ผลการรันหนึ่งรอบ
+    exceptions: []
+    details:
+    - 'mode: dry-run หรือ real'
+    - max_tasks 1 ถึง 3
+    - 'รอเงื่อนไข: ต้องเปิด AUTOPILOT_ENABLED (หรือสั่งรันเอง) และตั้งค่า secret ของ workflow'
+    rules: []
+    data:
+    - GitHub issues และ pull requests (อ่าน/เขียน)
+    screens: []
+    api: []
+    code:
+    - .autopilot/autopilot.py::main
+    tests: []
+    status: รอเงื่อนไข
+  - id: FL-088
+    name: อัปเดต dependency อัตโนมัติ
+    actor: บอต Renovate
+    trigger: ก่อน 9 โมงวันจันทร์ (เวลาไทย)
+    steps:
+    - บอตตรวจเวอร์ชันใหม่
+    - จัดกลุ่ม npm ที่ไม่ใช่ major
+    - เปิด PR
+    result: มี PR อัปเดต dependency
+    exceptions: []
+    details:
+    - lockfile maintenance รายเดือน
+    - การอัปเดตความปลอดภัยติดป้าย security
+    - ต้องติดตั้งบอตใน repo จึงจะทำงาน; ตั้งค่าอยู่ใน renovate.json
+    rules: []
+    data:
+    - GitHub pull requests (เขียน)
+    screens: []
+    api: []
+    code: []
+    tests: []
+    status: รอเงื่อนไข
+not_flows:
+- path: GET /api/health
+  why: 'health check: รายงานว่าตั้งค่าครบหรือไม่ (ready 200 หรือ configuration_required 503) ของ accounts, integrations, saas, knowledge และ ai-usage (ตัวเลือก) ส่วน today, cloud, production รายงานว่ารอ service auth'
+open_questions:
+- ค่า env ใดถูกตั้งจริงในแต่ละสภาพแวดล้อม (cell, backend, analytics, Sentry, AUTOPILOT_ENABLED, บอต Renovate)
+- พฤติกรรมของ cell และ backend หลังบ้าน (กติกาตรวจซ้ำ สิทธิ์ การเก็บข้อมูล) อยู่นอก repo นี้
+- ผู้ให้บริการยืนยันตัวตนคือระบบใด และใครอยู่ในรายชื่อเจ้าของ
+- GET /api/auth/session และ PATCH ของ today มีใครเรียกจากภายนอกหรือไม่ (ไม่พบในหน้าจอ)
+- .autopilot/README กล่าวถึง deploy-smoke.yml แต่ไม่มีใน .github/workflows
+- docs/diagrams/01-business-process.md กล่าวถึงการเขียนของเจ้าของ 2 อย่าง แต่โค้ดมี 3 (เพิ่มการบันทึกคะแนนเรียน) และ BR-05 ครอบคลุมเฉพาะงานกับนิสัย
+- BR-02 ไม่ได้กล่าวถึงโหมด local demo ที่ข้ามการ login เมื่อไม่ใช่ production
