@@ -69,9 +69,15 @@ export function QuestionView({ data, next }: { data: DecisionDetail; next: strin
         {c.link && <a href={c.link} target="_blank" rel="noreferrer">ดูต้นเรื่อง</a>}
         {!c.researched && <span className="cells-danger">ยังไม่ได้ค้นข้อมูลเพิ่ม</span>}
       </p>
+      {c.scope && (
+        <details className="question-scope" open={!c.researched}>
+          <summary>รายละเอียดต้นเรื่อง</summary>
+          <p>{c.scope}</p>
+        </details>
+      )}
       {c.recommended && c.recommendReason && <p className="question-best"><b>AI แนะนำ: {c.options.find((o) => o.id === c.recommended)?.title}</b> {c.recommendReason}</p>}
       {isWaiting(d)
-        ? <Chooser key={`${d.id}:${d.version}`} id={d.id} version={d.version ?? 0} comparison={c} next={next} />
+        ? <Chooser key={`${d.id}:${d.version}`} id={d.id} version={d.version ?? 0} comparison={c} next={next} onTask={Boolean(taskNumber(d))} />
         : (
           <div className="cells-card">
             <h2>{chosen && d.approval_status === 'approved' ? `คุณเลือก: ${chosen.title}` : 'เรื่องนี้ไม่ต้องเลือกแล้ว'}</h2>

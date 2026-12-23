@@ -15,10 +15,12 @@ export interface Option {
 }
 /** What the desk does with a task when the option is chosen; shown in fixed words, whatever the option's text says. */
 export const EFFECTS = { go: 'งานจะเดินต่อ', hold: 'งานจะรอไว้ก่อน', cancel: 'งานจะถูกยกเลิก' } as const;
+/** The same for a question an AI asked without a task: the answer only goes back to that AI. */
+export const REPLIES = { go: 'บอก AI ให้ทำตามข้อนี้', hold: 'บอก AI ให้รอไว้ก่อน', cancel: 'บอก AI ว่าไม่ต้องทำ' } as const;
 export type Effect = keyof typeof EFFECTS;
 export interface Comparison {
   question: string; why: string; criteria: string[]; options: Option[]; recommended: string; recommendReason: string;
-  sources: Array<{ title: string; url: string }>; askedBy: string; link: string; researched: boolean; hash: string;
+  sources: Array<{ title: string; url: string }>; askedBy: string; link: string; researched: boolean; hash: string; scope: string;
 }
 
 const str = (value: unknown) => (typeof value === 'string' ? value : '');
@@ -27,6 +29,8 @@ const webLink = (value: unknown) => (/^https?:\/\/[^\s"'<>]+$/.test(str(value)) 
 
 /** A sensitive one is left to the plain list, which hides its text. */
 export const isQuestion = (d: CellRecord) => d.source_type === SOURCE && d.privacy_class !== 'sensitive';
+/** One the comparison view can show; any other stays in the plain list, so that it is never lost. */
+export const isShown = (d: CellRecord) => isQuestion(d) && readComparison(d) !== null;
 export const isWaiting = (d: CellRecord) => isQuestion(d) && d.approval_status === 'pending' && d.status === 'proposed' && readComparison(d) !== null;
 
 /** The comparison of a record, checked field by field; null when it is not one the page can show. */
@@ -42,7 +46,7 @@ export function readComparison(record: CellRecord): Comparison | null {
     question: str(c.question) || str(record.title), why: str(c.why), criteria: strings(c.criteria), options,
     recommended: options.some((o) => o.id === c.recommended) ? c.recommended : '', recommendReason: str(c.recommend_reason),
     sources: (Array.isArray(c.sources) ? c.sources : []).filter((s: any) => webLink(s?.url)).map((s: any) => ({ title: str(s.title) || s.url, url: s.url })),
-    askedBy: str(c.asked_by), link: webLink(c.link), researched: str(c.researched_at) !== '', hash: c.content_hash,
+    askedBy: str(c.asked_by), link: webLink(c.link), researched: str(c.researched_at) !== '', hash: c.content_hash, scope: str(c.scope),
   };
 }
 

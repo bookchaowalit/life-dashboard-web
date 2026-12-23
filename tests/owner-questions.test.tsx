@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: () => undefined, push: () => undefined }) }));
 
 import { POST } from '../app/api/owner/decisions/answer/route';
-import { isWaiting, readAnswer, readComparison } from '../lib/owner-questions';
+import { isShown, isWaiting, readAnswer, readComparison } from '../lib/owner-questions';
 import { QuestionQueue, QuestionView } from '../modules/decisions/question';
 
 const HOST = '127.0.0.1:3600';
@@ -112,6 +112,20 @@ describe('showing', () => {
     expect(html).toContain('งานจะเดินต่อ');
     expect(html).toContain('งานจะถูกยกเลิก');
     expect(readComparison(decision as never)?.options).toHaveLength(2);
+  });
+
+  it('shows what the answer covers, and only speaks of a task when there is one', () => {
+    const evidence_refs = [{ ...comparison, scope: 'repo:a/b รายละเอียดเต็ม', options: [option('a', 'x'), { ...option('b', 'y'), effect: 'cancel' }] }];
+    const view = (more: object) => renderToStaticMarkup(<QuestionView data={{ decision: record({ evidence_refs, ...more }) as never, events: [] }} next="/decisions" />);
+    expect(view({})).toContain('repo:a/b รายละเอียดเต็ม');
+    expect(view({ source_ref: 'ask:0123456789abcdef' })).toContain('บอก AI ว่าไม่ต้องทำ');
+    expect(view({ source_ref: 'ask:0123456789abcdef' })).not.toContain('งานจะถูกยกเลิก');
+  });
+
+  it('leaves a question it cannot compare to the plain list', () => {
+    expect(isShown(record() as never)).toBe(true);
+    expect(isShown(record({ evidence_refs: [] }) as never)).toBe(false);
+    expect(isShown(record({ privacy_class: 'sensitive' }) as never)).toBe(false);
   });
 
   it('lists the latest answers first', () => {
