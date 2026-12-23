@@ -18,7 +18,7 @@ export default async function Page({ params }: { params: Promise<{ id: string }>
   const [result, all] = await Promise.all([loadDecision(process.env, Number(id)), loadDecisions(process.env)]);
   if (result.ok && result.data === null) notFound();
   const record = result.ok ? result.data?.decision : undefined;
-  const comparison = record && isQuestion(record) && record.privacy_class !== 'sensitive' ? readComparison(record) : null;
+  const comparison = record && isQuestion(record) ? readComparison(record) : null;
   if (result.ok && result.data && comparison) {
     const waiting = waitingInOrder(all.ok ? all.data : []).filter((d) => d.id !== Number(id));
     return (

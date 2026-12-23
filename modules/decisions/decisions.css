@@ -24,6 +24,7 @@
 .m-cells .choice-head input { width: 20px; height: 20px; margin: 2px 0 0; accent-color: #1d211f; }
 .m-cells .choice-best { padding: 1px 10px; border-radius: 999px; background: #c8f25b; font-size: 12px; font-weight: 600; line-height: 1.7; }
 .m-cells .choice-summary { color: #3d423f; }
+.m-cells .choice-summary b { display: block; margin-top: 4px; }
 .m-cells .choice-cell { padding-top: 8px; border-top: 1px solid #e6e7df; }
 .m-cells .choice-cell small { display: block; color: #62665f; font-size: 12px; }
 .m-cells .choice-points b { font-size: 12px; color: #62665f; font-weight: 400; }

@@ -15,7 +15,8 @@ const from = (d: CellRecord, c: Comparison) => [c.askedBy, taskNumber(d) && `ง
 /** What waits for the owner, oldest first, and the last answers with what became of them. */
 export function QuestionQueue({ items }: { items: CellRecord[] }) {
   const waiting = waitingInOrder(items);
-  const answered = items.filter((d) => d.approval_status === 'approved').slice(0, 5);
+  const answered = items.filter((d) => d.approval_status === 'approved')
+    .sort((a, b) => String(b.decided_at ?? '').localeCompare(String(a.decided_at ?? ''))).slice(0, 5);
   return (
     <>
       <section className="cells-section" aria-label="รอคุณเลือก">

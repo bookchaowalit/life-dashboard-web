@@ -11,8 +11,11 @@ export const NONE = 'none';
 export const NOTE_MAX = 500;
 
 export interface Option {
-  id: string; title: string; summary: string; pros: string[]; cons: string[]; cells: Record<string, string>;
+  id: string; title: string; summary: string; pros: string[]; cons: string[]; cells: Record<string, string>; effect: Effect;
 }
+/** What the desk does with a task when the option is chosen; shown in fixed words, whatever the option's text says. */
+export const EFFECTS = { go: 'งานจะเดินต่อ', hold: 'งานจะรอไว้ก่อน', cancel: 'งานจะถูกยกเลิก' } as const;
+export type Effect = keyof typeof EFFECTS;
 export interface Comparison {
   question: string; why: string; criteria: string[]; options: Option[]; recommended: string; recommendReason: string;
   sources: Array<{ title: string; url: string }>; askedBy: string; link: string; researched: boolean; hash: string;
@@ -22,15 +25,16 @@ const str = (value: unknown) => (typeof value === 'string' ? value : '');
 const strings = (value: unknown) => (Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string' && v !== '') : []);
 const webLink = (value: unknown) => (/^https?:\/\/[^\s"'<>]+$/.test(str(value)) ? str(value) : '');
 
-export const isQuestion = (d: CellRecord) => d.source_type === SOURCE;
+/** A sensitive one is left to the plain list, which hides its text. */
+export const isQuestion = (d: CellRecord) => d.source_type === SOURCE && d.privacy_class !== 'sensitive';
 export const isWaiting = (d: CellRecord) => isQuestion(d) && d.approval_status === 'pending' && d.status === 'proposed' && readComparison(d) !== null;
 
 /** The comparison of a record, checked field by field; null when it is not one the page can show. */
 export function readComparison(record: CellRecord): Comparison | null {
   const c = Array.isArray(record.evidence_refs) ? record.evidence_refs[0] : null;
   if (!c || typeof c !== 'object' || c.kind !== 'owner-comparison' || c.v !== 1 || !str(c.content_hash) || !Array.isArray(c.options)) return null;
-  const options: Option[] = c.options.filter((o: any) => o && /^[a-e]$/.test(str(o.id)) && str(o.title)).map((o: any) => ({
-    id: o.id, title: o.title, summary: str(o.summary), pros: strings(o.pros), cons: strings(o.cons),
+  const options: Option[] = c.options.filter((o: any) => o && /^[a-e]$/.test(str(o.id)) && str(o.title) && Object.hasOwn(EFFECTS, str(o.effect))).map((o: any) => ({
+    id: o.id, title: o.title, summary: str(o.summary), pros: strings(o.pros), cons: strings(o.cons), effect: o.effect,
     cells: Object.fromEntries(Object.entries(o.cells ?? {}).filter((e): e is [string, string] => typeof e[1] === 'string')),
   }));
   if (options.length < 2 || new Set(options.map((o) => o.id)).size !== options.length) return null;

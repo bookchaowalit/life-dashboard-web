@@ -3,7 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useState, type CSSProperties } from 'react';
 
-import { NONE, NOTE_MAX, type Comparison, type Option } from '@/lib/owner-questions';
+import { EFFECTS, NONE, NOTE_MAX, type Comparison, type Option } from '@/lib/owner-questions';
 import { submitAction } from '@/modules/cells/action-button';
 
 function Points({ label, items, sign }: { label: string; items: string[]; sign: string }) {
@@ -23,7 +23,7 @@ function OptionCard({ option, comparison, checked, onPick }: { option: Option; c
         <strong>{option.title}</strong>
         {best && <span className="choice-best">AI แนะนำ</span>}
       </span>
-      <span className="choice-summary">{option.summary}</span>
+      <span className="choice-summary">{option.summary}<b className={option.effect === 'cancel' ? 'cells-danger' : undefined}>ผล: {EFFECTS[option.effect]}</b></span>
       {comparison.criteria.map((name) => (
         <span className="choice-cell" key={name}><small>{name}</small>{option.cells[name] ?? 'ไม่มีข้อมูล'}</span>
       ))}
@@ -73,7 +73,7 @@ export default function Chooser({ id, version, comparison, next }: { id: number;
       </fieldset>
       <div className="choice-send">
         <button type="button" className="primary" onClick={send} disabled={!choice || needsReason || busy}>
-          {busy ? 'กำลังส่ง…' : picked ? `ส่งคำตอบ: ${picked.title}` : choice === NONE ? 'ส่งให้หาทางเลือกใหม่' : 'เลือกหนึ่งข้อก่อน'}
+          {busy ? 'กำลังส่ง…' : picked ? `${picked.effect === 'cancel' ? 'ยืนยันยกเลิกงาน' : 'ส่งคำตอบ'}: ${picked.title}` : choice === NONE ? 'ส่งให้หาทางเลือกใหม่' : 'เลือกหนึ่งข้อก่อน'}
         </button>
         {error && <p role="alert">{error}</p>}
       </div>

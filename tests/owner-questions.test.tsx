@@ -57,7 +57,7 @@ describe('answering', () => {
 
   it.each([
     ['a changed question', { version: 4 }, 409], ['an answered question', { approval_status: 'approved' }, 409],
-    ['a withdrawn question', { status: 'superseded' }, 409], ['another kind of decision', { source_type: 'manual' }, 404],
+    ['a sensitive question', { privacy_class: 'sensitive' }, 404], ['a withdrawn question', { status: 'superseded' }, 409], ['another kind of decision', { source_type: 'manual' }, 404],
     ['an option that is not there', { evidence_refs: [{ ...comparison, options: [option('a', 'x'), option('c', 'y')] }] }, 400],
   ])('refuses %s without writing', async (_name, change, status) => {
     stored = record(change);
@@ -103,6 +103,22 @@ describe('showing', () => {
     expect(html).toContain('แบบเดิม บาท');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>เลือกหนึ่งข้อก่อน/);
     expect(html).not.toContain('javascript:');
+  });
+
+  it('says what each option does to the task in fixed words, and drops one with an unknown effect', () => {
+    const options = [option('a', 'x'), { ...option('b', 'ทำต่อ'), effect: 'cancel' }, { ...option('c', 'y'), effect: 'other' }];
+    const decision = record({ evidence_refs: [{ ...comparison, options }] });
+    const html = renderToStaticMarkup(<QuestionView data={{ decision: decision as never, events: [] }} next="/decisions" />);
+    expect(html).toContain('งานจะเดินต่อ');
+    expect(html).toContain('งานจะถูกยกเลิก');
+    expect(readComparison(decision as never)?.options).toHaveLength(2);
+  });
+
+  it('lists the latest answers first', () => {
+    const done = [1, 2, 3, 4, 5, 6].map((id) => record({ id, title: `เรื่อง ${id}`, approval_status: 'approved', status: 'approved', action_status: 'executed', decided_at: `2026-12-${30 - id}` }));
+    const html = renderToStaticMarkup(<QuestionQueue items={done.reverse() as never} />);
+    expect(html.indexOf('เรื่อง 1')).toBeLessThan(html.indexOf('เรื่อง 2'));
+    expect(html).not.toContain('เรื่อง 6');
   });
 
   it('shows an answered question without the buttons', () => {

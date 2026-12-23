@@ -20,7 +20,12 @@ export default async function Page() {
           {items.some((d) => !isQuestion(d)) && (
             <section className="cells-section" aria-label="การตัดสินใจอื่น">
               <h2>การตัดสินใจอื่น</h2>
+              {items.some((d) => !isQuestion(d)) && (
+            <section className="cells-section" aria-label="การตัดสินใจอื่น">
+              <h2>การตัดสินใจอื่น</h2>
               <DecisionList items={items.filter((d) => !isQuestion(d))} />
+            </section>
+          )}
             </section>
           )}
         </>
