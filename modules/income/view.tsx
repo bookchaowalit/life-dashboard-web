@@ -93,7 +93,7 @@ export default function IncomeViewComponent({ data, filter }: { data: IncomeView
           </ul>
         )}
         {unsure.length > 0 && (
-          <details>
+          <details className="cells-group">
             <summary><b>ยังไม่แน่ใจว่าใช้งานได้</b> <small>({unsure.length}, เห็นแค่เมลสมัครหรือยังไม่ได้ตรวจ)</small></summary>
             <ul className="cells-list">
               {unsure.map((account) => (
@@ -111,7 +111,7 @@ export default function IncomeViewComponent({ data, filter }: { data: IncomeView
 
       <section className="cells-section">
         <h2>ประเภทการหารายได้ทั้งหมด<small>{data.counts.total} ประเภท ใน {data.groups.length} กลุ่ม</small></h2>
-        <nav className="cells-meta" aria-label="กรองตามสถานะ">
+        <nav className="cells-meta cells-filter" aria-label="กรองตามสถานะ">
           {FILTERS.map((value) => (
             <Link key={value} href={value === 'all' ? '/income' : `/income?status=${value}`} aria-current={filter === value ? 'page' : undefined}
               className={`cells-pill ${filter === value ? 'st-active' : ''}`}>
@@ -120,7 +120,7 @@ export default function IncomeViewComponent({ data, filter }: { data: IncomeView
           ))}
         </nav>
         {groups.length ? groups.map((group) => (
-          <details key={group.title} open={filter !== 'all' || group.items.some((item) => item.status !== 'unseen')}>
+          <details className="cells-group" key={group.title} open={filter !== 'all' || group.items.some((item) => item.status !== 'unseen')}>
             <summary><b>{group.title}</b> <small>({group.items.length})</small></summary>
             <ul className="cells-list">
               {group.items.map((item) => (
