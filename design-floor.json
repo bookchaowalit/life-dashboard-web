@@ -2,12 +2,13 @@
   "floor": "1.0.0",
   "public": true,
   "target": {
-    "serve": ["npm", "run", "start", "--", "--port", "4510"],
+    "serve": ["node", "scripts/design-floor-server.mjs"],
     "url": "http://127.0.0.1:4510",
     "timeoutSeconds": 120
   },
   "routes": [
     "/login",
+    "/income",
     { "path": "/no-such-page/", "status": 404 }
   ],
   "widths": [320, 375, 390, 768, 1440],
