@@ -50,7 +50,8 @@ describe('technology numbers', () => {
     expect(() => parseTechnology('{"schema_version":"other"}')).toThrow();
     expect(parseTechnology(JSON.stringify(view)).works).toHaveLength(2);
     for (const broken of [{ levels: undefined }, { measured_at: 'soon' }, { works: [{ id: 'w1' }] }, { fields: [{ id: 'a' }] }, { levels: [null] },
-      { works: [work('w1', 4, { problem: { th: 'x' } })] }, { works: [work('w1', 4, { production: { what: ['x'] } })] }, { contribution: {} },
+      { works: [work('w1', 4, { problem: { th: 'x' } })] }, { works: [work('w1', 4, { production: { what: ['x'] } })] }, { contribution: {} }, { fields: [{ ...view.fields[0], level: {} }] },
+      { works: [work('w1', 4, { test_cases: {} })] }, { works: [work('w1', 4, { ci: {} })] }, { repositories_measured: {} },
       { fields: [{ id: 'a', subdomains: [sub('a/x', 0, { gap: { route: 'build', plan: 'x', sells: 'INC-01' } })] }] }]) {
       expect(() => parseTechnology(JSON.stringify({ ...view, ...broken }))).toThrow('unexpected document');
     }
