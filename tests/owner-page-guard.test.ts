@@ -82,8 +82,10 @@ function isStaticRedirect(program: Program): boolean {
 // or throw before it; being exact, its redirect cannot be caught or made conditional. The default
 // export must be a function declaration, so its body can be read here.
 // Returns a problem description, or null when the page satisfies the rule.
-function guardProblem(source: string): string | null {
-  const program = parseAst(source, { lang: 'tsx' });
+function guardProblem(source: string, file = 'page.tsx'): string | null {
+  // `<T>value` is a type assertion in .ts but JSX in .tsx, so the syntax follows the extension.
+  const lang = file.endsWith('.ts') ? 'ts' : file.endsWith('.tsx') ? 'tsx' : 'jsx';
+  const program = parseAst(source, { lang });
   if (isStaticRedirect(program)) return null;
   if (!importsByName(program, 'requirePageOwner', '@/lib/page-auth')) {
     return 'does not import requirePageOwner from @/lib/page-auth';
@@ -109,7 +111,7 @@ function checkOwnerPages(appDir: string): GuardFinding[] {
   return listPages(appDir)
     .filter((page) => !PUBLIC_PAGES.has(page))
     .flatMap((page) => {
-      const problem = guardProblem(readFileSync(join(appDir, page), 'utf8'));
+      const problem = guardProblem(readFileSync(join(appDir, page), 'utf8'), page);
       return problem ? [{ page, problem }] : [];
     });
 }
@@ -134,7 +136,7 @@ describe('owner pages call requirePageOwner()', () => {
   });
 
   it.each(ownerPages)('app/%s is guarded', (page) => {
-    const problem = guardProblem(readFileSync(join(APP_DIR, page), 'utf8'));
+    const problem = guardProblem(readFileSync(join(APP_DIR, page), 'utf8'), page);
     expect(problem, `app/${page} ${problem}`).toBeNull();
   });
 
@@ -348,6 +350,14 @@ describe('checker on fixture directories', () => {
       "export default async function Page() { await requirePageOwner(); return <p>Don't panic</p>; }",
     ].join('\n');
     expect(guardProblem(ok)).toBeNull();
+  });
+
+  it('accepts a guarded page.ts with an angle-bracket type assertion', () => {
+    const ok = [
+      "import { requirePageOwner } from '@/lib/page-auth';",
+      'export default async function Page() { await requirePageOwner(); return <string>String(1); }',
+    ].join('\n');
+    expect(guardProblem(ok, 'raw/page.ts')).toBeNull();
   });
 
   it('reports a default export it cannot read instead of passing it', () => {
