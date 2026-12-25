@@ -71,19 +71,22 @@ function WorkRow({ work, view }: { work: Work; view: TechnologyView }) {
       </dl>
       {(work.demo || work.case_study) && (
         <p className="tech-links">
-          {work.demo && <a href={work.demo} target="_blank" rel="noopener noreferrer">เปิดตัวอย่าง</a>}
-          {work.case_study && <a href={work.case_study} target="_blank" rel="noopener noreferrer">อ่านหน้าเล่าผลงาน</a>}
+          {work.demo && <a href={work.demo} aria-label={`เปิดตัวอย่าง ${work.name}`} target="_blank" rel="noopener noreferrer">เปิดตัวอย่าง</a>}
+          {work.case_study && <a href={work.case_study} aria-label={`อ่านหน้าเล่าผลงาน ${work.name}`} target="_blank" rel="noopener noreferrer">อ่านหน้าเล่าผลงาน</a>}
         </p>
       )}
     </details>
   );
 }
 
+/** The share of an evidence pack that is there; 0 when nothing could be read. */
+const ready = (work: Work) => (work.pack_known ? work.pack_ready / work.pack_known : 0);
+
 export function Technology({ view }: { view: TechnologyView }) {
   const sum = totals(view);
   const names = new Map(view.works.map((w) => [w.id, w.name]));
   const missing = backlog(view);
-  const works = [...view.works].sort((a, b) => b.level - a.level || b.pack_ready / b.pack_known - a.pack_ready / a.pack_known);
+  const works = [...view.works].sort((a, b) => b.level - a.level || ready(b) - ready(a));
   const numbers: Array<[string, number, number]> = [
     ['สาขาที่มีผลงานใช้ได้', sum.fieldsProven, sum.fields],
     ['ด้านย่อยที่มีผลงาน', sum.subdomainsProven, sum.subdomains],

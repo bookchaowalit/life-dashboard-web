@@ -48,7 +48,8 @@ describe('technology numbers', () => {
   it('refuses a document of another shape', () => {
     expect(() => parseTechnology('{"schema_version":"other"}')).toThrow();
     expect(parseTechnology(JSON.stringify(view)).works).toHaveLength(2);
-    for (const broken of [{ levels: undefined }, { measured_at: 'soon' }, { works: [{ id: 'w1' }] }, { fields: [{ id: 'a' }] }]) {
+    for (const broken of [{ levels: undefined }, { measured_at: 'soon' }, { works: [{ id: 'w1' }] }, { fields: [{ id: 'a' }] }, { levels: [null] },
+      { fields: [{ id: 'a', subdomains: [sub('a/x', 0, { gap: { route: 'build', plan: 'x', sells: 'INC-01' } })] }] }]) {
       expect(() => parseTechnology(JSON.stringify({ ...view, ...broken }))).toThrow('unexpected document');
     }
   });

@@ -21,7 +21,7 @@
 .m-tech summary:focus-visible, .m-tech a:focus-visible { outline: 2px solid #1d211f; outline-offset: 2px; }
 .m-tech .tech-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .m-tech .tech-name small, .m-tech .tech-count, .m-tech .tech-backlog small { color: #5a5f57; font-size: 13px; }
-.m-tech .tech-strip { display: flex; gap: 2px; }
+.m-tech .tech-strip { display: flex; flex-wrap: wrap; gap: 2px; }
 .m-tech .tech-level { font-size: 13px; }
 .m-tech .tech-level.lv-0, .m-tech .tech-level.lv-1, .m-tech .tech-level.lv-2 { color: #a53327; }
 .m-tech .tech-subs, .m-tech .tech-backlog { margin: 0; padding: 0; list-style: none; }
