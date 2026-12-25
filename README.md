@@ -22,6 +22,7 @@
 | รายได้ | `/revenue` | `EMPIRE_CRM_LEDGER_API` + `EMPIRE_CRM_LEDGER_TOKEN` | ไม่มี |
 | ลูกค้า (CRM) | `/crm` | `EMPIRE_CRM_LEDGER_API` + `EMPIRE_CRM_LEDGER_TOKEN` (ภาพรวม `GET /api/v1/crm`) | ไม่มี |
 | งานผลิต | `/production` | `PRODUCTION_HUB_API_ORIGIN` | `http://127.0.0.1:3460` |
+| ผลงานตามเทคโนโลยี | `/technology` | `KNOWLEDGE_API_ORIGIN` (เอกสาร `registries/technology-portfolio.json` ในคลังเอกสารส่วนตัว) | `http://127.0.0.1:3430` |
 | คลังความรู้ | `/knowledge` | `KNOWLEDGE_API_ORIGIN` | `http://127.0.0.1:3430` |
 | คลาวด์ | `/cloud` | `CLOUD_API_ORIGIN` | `http://127.0.0.1:3440` |
 | AI Usage | `/ai-usage` | `AI_USAGE_API_ORIGIN` | `http://127.0.0.1:3520` |
