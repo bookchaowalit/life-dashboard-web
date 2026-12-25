@@ -139,8 +139,8 @@ function Habits({ data }: { data: HabitsView }) {
   if (!data.rows.length) return <p className="cells-empty">ยังไม่ได้ตั้งนิสัยที่อยากทำ จึงยังวัดความสม่ำเสมอไม่ได้</p>;
   return (
     <ul className="cells-list">
-      {data.rows.map(({ habit, week }) => (
-        <li className="cells-row" key={habit.id}><span>{habit.name}</span><b>สัปดาห์นี้บันทึกว่าทำ {week.filter((d) => d.completed).length} วัน</b></li>
+      {data.rows.map(({ habit, week, logged }) => (
+        <li className="cells-row" key={habit.id}><span>{habit.name}</span><b>{logged ? `สัปดาห์นี้บันทึกว่าทำ ${week.filter((d) => d.completed).length} วัน` : 'สัปดาห์นี้ยังไม่มีบันทึก'}</b></li>
       ))}
     </ul>
   );

@@ -164,4 +164,12 @@ describe('areas', () => {
     expect(areaOfContext(999)).toBeNull();
     expect(areaOfContext(undefined)).toBeNull();
   });
+
+  it('tells a habit without a record from one that was recorded as not done', async () => {
+    const page = await html([], { ...DATA,
+      'habits.example/v1/habits': [{ id: 1, name: 'Draw', status: 'active' }, { id: 2, name: 'Walk', status: 'active' }],
+      'habits.example/v1/habit-logs': [{ habit_id: 2, log_date: '2030-05-14', completed: false }] });
+    expect(page).toContain('<span>Draw</span><b>สัปดาห์นี้ยังไม่มีบันทึก</b>');
+    expect(page).toContain('<span>Walk</span><b>สัปดาห์นี้บันทึกว่าทำ 0 วัน</b>');
+  });
 });
