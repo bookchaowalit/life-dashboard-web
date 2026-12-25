@@ -55,7 +55,8 @@ export function loadGoals(env: Env, options: Options = {}): Promise<Loaded<Goals
 
 // ─── Habits ───
 
-export interface HabitRow { habit: Habit; week: Array<{ date: string; completed: boolean }>; doneToday: boolean }
+/** `logged`: anything recorded this week, done or not. */
+export interface HabitRow { habit: Habit; week: Array<{ date: string; completed: boolean }>; doneToday: boolean; logged: boolean }
 export interface HabitsView { today: string; days: string[]; rows: HabitRow[] }
 
 export function loadHabits(env: Env, options: Options = {}): Promise<Loaded<HabitsView>> {
@@ -70,7 +71,7 @@ export function loadHabits(env: Env, options: Options = {}): Promise<Loaded<Habi
     return {
       today, days,
       rows: habits.map((habit) => ({
-        habit, doneToday: done.has(`${habit.id}:${today}`),
+        habit, doneToday: done.has(`${habit.id}:${today}`), logged: logs.some((l: HabitLog) => l.habit_id === habit.id),
         week: days.map((date) => ({ date, completed: done.has(`${habit.id}:${date}`) })),
       })),
     };

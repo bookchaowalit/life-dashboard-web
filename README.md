@@ -9,6 +9,7 @@
 | เป้าหมาย | `/goals` | `EMPIRE_GOALS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | นิสัย | `/habits` | `EMPIRE_HABITS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | การตัดสินใจ | `/decisions`, `/decisions/<id>` | `EMPIRE_DECISIONS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| ภาพรวมชีวิต | `/life` | goals, tasks, habits, operating, time (`lib/cells/life-overview.ts`; หมวดอยู่ที่ `lib/life/areas.ts`) | ไม่มี |
 | โปรเจกต์ | `/projects` | `EMPIRE_PROJECTS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | รอบทำงาน | `/operating` | `EMPIRE_OPERATING_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | บทบาทและทักษะ | `/roles` | `EMPIRE_ROLES_SKILLS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
