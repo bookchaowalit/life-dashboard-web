@@ -1,5 +1,5 @@
 .m-tech .tech-note { margin: 0 0 16px; color: #5a5f57; font-size: 14px; }
-.m-tech .tech-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 16px 24px; margin: 0 0 20px; padding: 16px 0; border: solid #d3d4cb; border-width: 1px 0; }
+.m-tech .tech-totals { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px 24px; margin: 0 0 20px; padding: 16px 0; border: solid #d3d4cb; border-width: 1px 0; }
 .m-tech .tech-totals dt { color: #5a5f57; font-size: 13px; }
 .m-tech .tech-totals dd { margin: 4px 0 0; font-size: 1.7rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .m-tech .tech-totals small { color: #5a5f57; font-size: 1rem; font-weight: 400; }
@@ -35,7 +35,9 @@
 .m-tech .tech-detail dd { margin: 0; overflow-wrap: anywhere; }
 .m-tech .tech-links { display: flex; flex-wrap: wrap; gap: 0 20px; margin: 0; padding: 0 0 8px 16px; }
 .m-tech .tech-links a { display: inline-flex; align-items: center; min-height: 44px; text-decoration: underline; }
+@media (max-width: 1200px) { .m-tech .tech-totals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
+  .m-tech .tech-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .m-tech summary, .m-tech .tech-work summary { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
   .m-tech .tech-name { grid-column: 1 / -1; }
   .m-tech .tech-field .tech-count { grid-column: 1 / -1; grid-row: 2; }

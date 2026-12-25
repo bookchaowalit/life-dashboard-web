@@ -90,6 +90,7 @@ export function Technology({ view }: { view: TechnologyView }) {
   const numbers: Array<[string, number, number]> = [
     ['สาขาที่มีผลงานใช้ได้', sum.fieldsProven, sum.fields],
     ['ด้านย่อยที่มีผลงาน', sum.subdomainsProven, sum.subdomains],
+    ['เปิดระบบจริงแล้ว', sum.running, sum.works],
     ['ผลงานที่เปิดลองได้', sum.demos, sum.works],
     ['มีหน้าเล่าผลงาน', sum.caseStudies, sum.works],
     ['ใช้ได้และมีช่องทางขาย', sum.sellable, sum.works],

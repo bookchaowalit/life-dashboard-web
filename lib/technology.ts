@@ -11,6 +11,8 @@ export const DOCUMENT = { space: 'knowledge-base', path: 'registries/technology-
 const SCHEMA = 'solo-empire.technology-portfolio-view.v1';
 /** The level from which a subdomain counts as proven: a working project with tests. */
 export const PROVEN = 3;
+/** The level from which a work runs in production. */
+export const RUNNING = 5;
 
 export interface Gap { route: 'build' | 'package' | 'study' | 'later'; plan: string; sells?: string[]; task?: number }
 export interface Subdomain { id: string; name: string; level: number; works: string[]; partial_works: string[]; skills: string[]; gap: Gap | null }
@@ -75,7 +77,7 @@ export async function loadTechnology(session: OwnerSession, env: Env, doFetch: F
 
 export interface Totals {
   fields: number; fieldsProven: number; subdomains: number; subdomainsProven: number;
-  works: number; demos: number; caseStudies: number; sellable: number;
+  works: number; running: number; demos: number; caseStudies: number; sellable: number;
 }
 
 export function totals(view: TechnologyView): Totals {
@@ -83,7 +85,7 @@ export function totals(view: TechnologyView): Totals {
   return {
     fields: view.fields.length, fieldsProven: view.fields.filter((f) => f.level >= PROVEN).length,
     subdomains: subdomains.length, subdomainsProven: subdomains.filter((s) => s.level >= PROVEN).length,
-    works: view.works.length, demos: view.works.filter((w) => w.demo).length,
+    works: view.works.length, running: view.works.filter((w) => w.level >= RUNNING).length, demos: view.works.filter((w) => w.demo).length,
     caseStudies: view.works.filter((w) => w.case_study).length,
     sellable: view.works.filter((w) => w.sells.length && w.level >= PROVEN).length,
   };
