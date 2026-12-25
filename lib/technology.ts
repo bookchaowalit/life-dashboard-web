@@ -3,11 +3,10 @@
  * repository is public and the registry names private work. Server only; the token never reaches the page.
  */
 import type { OwnerSession } from './auth';
-import { serviceAuthorization } from './auth';
-import { BACKENDS, resolveOrigin } from './backends';
-import { type CellErrorCode, CellError, type Env, type FetchLike } from './cells/core';
+import type { Env, FetchLike, Loaded } from './cells/core';
+import { loaded, openStore, SPACE } from './knowledge-store';
 
-export const DOCUMENT = { space: 'knowledge-base', path: 'registries/technology-portfolio.json' } as const;
+export const DOCUMENT = { space: SPACE, path: 'registries/technology-portfolio.json' } as const;
 const SCHEMA = 'solo-empire.technology-portfolio-view.v1';
 /** The level from which a subdomain counts as proven: a working project with tests. */
 export const PROVEN = 3;
@@ -28,7 +27,7 @@ export interface TechnologyView {
   schema_version: string; measured_at: string; levels: Array<{ level: number; name: string; name_th: string }>;
   contribution: string; repositories_measured: number; could_not_check: string[]; fields: Field[]; works: Work[];
 }
-export type LoadedTechnology = { ok: true; data: TechnologyView } | { ok: false; code: CellErrorCode; cell: string };
+export type LoadedTechnology = Loaded<TechnologyView>;
 
 const isDay = (value: unknown) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 const isTexts = (value: unknown) => Array.isArray(value) && value.every((item) => typeof item === 'string');
@@ -52,32 +51,8 @@ export function parseTechnology(text: string): TechnologyView {
   return data;
 }
 
-async function read(session: OwnerSession, env: Env, doFetch: FetchLike): Promise<TechnologyView> {
-  const backend = BACKENDS.knowledge;
-  const origin = resolveOrigin(backend, env);
-  if (!origin.ok) throw new CellError('not_configured', 'knowledge');
-  // Like the proxy: the local demo session talks to a loopback backend without a signed grant.
-  const demo = session.sub === 'local-demo' && origin.origin.startsWith('http://');
-  const authorization = demo ? null : await serviceAuthorization('knowledge', session, env);
-  if (!authorization && !demo) throw new CellError('not_configured', 'knowledge');
-  let response: Response;
-  try {
-    response = await doFetch(`${origin.origin}/api/v1/store/document?${new URLSearchParams(DOCUMENT)}`, {
-      headers: { Accept: 'application/json', ...(authorization ? { Authorization: authorization } : {}) },
-      cache: 'no-store', redirect: 'error', signal: AbortSignal.timeout(backend.timeoutMs),
-    });
-  } catch { throw new CellError('unreachable', 'knowledge'); }
-  if (response.status === 401 || response.status === 403) throw new CellError('unauthorized', 'knowledge', response.status);
-  if (response.status === 404) throw new CellError('not_found', 'knowledge', 404);
-  if (!response.ok) throw new CellError('upstream', 'knowledge', response.status);
-  const body = await response.json() as { document?: { content?: string } };
-  return parseTechnology(body.document?.content ?? '');
-}
-
-export async function loadTechnology(session: OwnerSession, env: Env, doFetch: FetchLike = globalThis.fetch): Promise<LoadedTechnology> {
-  try { return { ok: true, data: await read(session, env, doFetch) }; } catch (error) {
-    return { ok: false, code: error instanceof CellError ? error.code : 'upstream', cell: 'Knowledge' };
-  }
+export function loadTechnology(session: OwnerSession, env: Env, doFetch?: FetchLike): Promise<LoadedTechnology> {
+  return loaded(async () => parseTechnology(await (await openStore(session, env, doFetch)).read(DOCUMENT.path)));
 }
 
 export interface Totals {

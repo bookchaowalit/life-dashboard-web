@@ -1,10 +1,10 @@
 /**
  * Shared guard for the owner write routes: Host/Origin/Content-Type guard, owner session, bounded JSON body,
- * and a fixed Thai error vocabulary (no upstream detail). The handler receives the parsed body and process env.
+ * and a fixed Thai error vocabulary (no upstream detail). The handler receives the parsed body, process env and the session.
  */
 import { NextResponse, type NextRequest } from 'next/server';
 
-import { authorizeOwner, SESSION_COOKIE } from '@/lib/auth';
+import { authorizeOwner, type OwnerSession, SESSION_COOKIE } from '@/lib/auth';
 import { guardRequest } from '@/lib/request-guard';
 import { CellError, type Env } from './core';
 import { reasonText } from './messages';
@@ -17,7 +17,7 @@ export function failure(status: number, code: string, message: string) {
 }
 
 export async function ownerAction(
-  request: NextRequest, handler: (body: Record<string, unknown>, env: Env) => Promise<unknown>,
+  request: NextRequest, handler: (body: Record<string, unknown>, env: Env, session: OwnerSession) => Promise<unknown>,
 ): Promise<NextResponse> {
   const guard = guardRequest(request, process.env, APP_PORT);
   if (!guard.ok) return failure(guard.status, guard.code, guard.message);
@@ -32,7 +32,7 @@ export async function ownerAction(
     body = parsed as Record<string, unknown>;
   } catch { return failure(400, 'invalid_body', 'รูปแบบคำขอไม่ถูกต้อง'); }
   try {
-    const result = await handler(body, process.env);
+    const result = await handler(body, process.env, session);
     return NextResponse.json({ ok: true, ...(result && typeof result === 'object' ? result : {}) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     if (error instanceof CellError) {
