@@ -15,6 +15,7 @@
 .m-cells .cells-row-actions { display: flex; gap: 8px; flex-shrink: 0; }
 .m-cells .cells-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; color: #6e6e67; font-size: 12px; }
 .m-cells .cells-pill { display: inline-block; padding: 1px 8px; border: 1px solid #d3d4cb; border-radius: 10px; font-size: 11px; }
+.m-cells .cells-card h3 + .cells-meta .cells-pill { font-size: 12px; }
 .m-cells .st-in_progress, .m-cells .st-active, .m-cells .st-approved { background: #c8f25b; border-color: #1d211f; color: #1d211f; }
 .m-cells .st-blocked { color: #a53327; border-color: #d49b93; }
 .m-cells .st-done, .m-cells .st-completed { color: #6e6e67; }
