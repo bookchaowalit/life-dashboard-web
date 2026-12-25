@@ -121,7 +121,7 @@ merge เข้า main = deploy production ผ่าน Vercel Git; loop เป
 
 ที่มา: PR #11 (merged 2026-11-04) ไม่ได้มี `Closes #6` issue จึงยังเปิดอยู่ งานนี้ปรับ `tests/owner-page-guard.test.ts` ให้ตรง acceptance ข้อ 2: ตัวตรวจเป็นฟังก์ชัน `checkOwnerPages(appDir)` รับ root ได้ จึงทดสอบบน fixture ที่เป็น temp directory ได้ ตัวตรวจข้ามคอมเมนต์แล้ว (`// await requirePageOwner()` ไม่นับ) และครอบ `page.ts`/`page.jsx` ด้วย
 
-กฎที่ test บังคับ: ไฟล์ import `requirePageOwner` จาก `@/lib/page-auth`, ใน default export `await requirePageOwner()` ต้องมาก่อน `await` อื่นทั้งหมด (หน้า redirect ล้วนที่ไม่อ่าน data เช่น `/today` ได้ข้อยกเว้นแคบ ๆ) `/login` ไม่มี guard และถูกข้ามโดยชื่อเท่านั้น
+กฎที่ test บังคับ: ไฟล์ import `requirePageOwner` จาก `@/lib/page-auth`, คำสั่งแรกของ default export ต้องเป็น `await requirePageOwner();` ตรงตัว (หน้า redirect ล้วนที่ไม่อ่าน data เช่น `/today` ได้ข้อยกเว้นแคบ ๆ) `/login` ไม่มี guard และถูกข้ามโดยชื่อเท่านั้น
 
 - Red: สร้าง `app/zz-tmp/page.tsx` (ไม่มี guard) แล้วรัน `npx vitest run tests/owner-page-guard.test.ts` → `1 failed | 35 passed (36)`, `FAIL tests/owner-page-guard.test.ts > owner pages call requirePageOwner() > app/zz-tmp/page.tsx is guarded`, `AssertionError: app/zz-tmp/page.tsx does not import requirePageOwner from @/lib/page-auth` (ลบไฟล์ชั่วคราวแล้ว)
 - Green: `npx vitest run tests/owner-page-guard.test.ts` → `35 passed (35)`
