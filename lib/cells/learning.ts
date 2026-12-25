@@ -9,11 +9,21 @@ import { bangkokDate, CellError, cellRequest, type CellConfig } from './core';
 
 export const PROVIDER = 'security-lab';
 export const TRACK = 'auth-engineering';
-export const challengeKey = (slug: string) => `${PROVIDER}/${slug}`;
+export const challengeKey = (slug: string, provider: string = PROVIDER) => `${provider}/${slug}`;
 
 export type Answers = Record<string, number>;
 export interface QuizScore { done: number; right: number; total: number; percent: number }
 export interface CourseChapter { slug: string; no: string; title: string; en: string; minutes?: number }
+
+/** Where a set of quizzes keeps its results: its own provider, so courses never read each other's rows. */
+export interface Course {
+  provider: string; track: string; category: string;
+  title: (chapter: CourseChapter) => string; url: (slug: string) => string;
+}
+export const SECURITY_LAB: Course = {
+  provider: PROVIDER, track: TRACK, category: 'security',
+  title: (chapter) => `บท ${chapter.no} ${chapter.title}`, url: (slug) => `/learn/${slug}`,
+};
 
 /** Keep only answers to real questions with a real option index. */
 export function cleanAnswers(raw: unknown, key: number[], optionCounts: number[]): Answers {
@@ -35,36 +45,39 @@ export function scoreQuiz(answers: Answers, key: number[]): QuizScore {
   return { done: entries.length, right, total, percent: total ? Math.round((right / total) * 100) : 0 };
 }
 
-export interface Saved { answers: Answers; savedAt: string | null }
+export interface Saved { answers: Answers; savedAt: string | null; right?: number; total?: number }
 
 /** Answers (and when they were saved) from an assignment's notes; empty when the notes are not ours. */
-export function savedFromNotes(notes: unknown): Saved {
+export function savedFromNotes(notes: unknown, provider: string = PROVIDER): Saved {
   const none = { answers: {}, savedAt: null };
   if (typeof notes !== 'string' || !notes.startsWith('{')) return none;
   try {
-    const parsed = JSON.parse(notes) as { source?: string; answers?: unknown; saved_at?: unknown };
-    if (parsed?.source !== PROVIDER || !parsed.answers || typeof parsed.answers !== 'object' || Array.isArray(parsed.answers)) return none;
-    return { answers: parsed.answers as Answers, savedAt: typeof parsed.saved_at === 'string' ? parsed.saved_at : null };
+    const parsed = JSON.parse(notes) as { source?: string; answers?: unknown; saved_at?: unknown; right?: unknown; total?: unknown };
+    if (parsed?.source !== provider || !parsed.answers || typeof parsed.answers !== 'object' || Array.isArray(parsed.answers)) return none;
+    const score = typeof parsed.right === 'number' && typeof parsed.total === 'number' ? { right: parsed.right, total: parsed.total } : {};
+    return { answers: parsed.answers as Answers, savedAt: typeof parsed.saved_at === 'string' ? parsed.saved_at : null, ...score };
   } catch { return none; }
 }
 
 export const answersFromNotes = (notes: unknown): Answers => savedFromNotes(notes).answers;
 
-const slugOf = (record: CellRecord) => String(record.challenge_key ?? '').slice(PROVIDER.length + 1);
 /** Newest day first; within a day the lowest id, so concurrent duplicates always resolve to the same row. */
 const newest = (a: CellRecord, b: CellRecord) =>
   String(b.assignment_date ?? '').localeCompare(String(a.assignment_date ?? '')) || Number(a.id) - Number(b.id);
 
 export class LearningClient {
   private readonly cells: CellClient;
-  constructor(private readonly config: CellConfig) { this.cells = new CellClient(config); }
+  constructor(private readonly config: CellConfig, private readonly course: Course = SECURITY_LAB) { this.cells = new CellClient(config); }
 
   /** The course's challenges keyed by chapter slug. */
   async challenges(): Promise<Map<string, CellRecord>> {
     const rows = [...await this.cells.list('challenges', { challenge_type: 'quiz' })].sort((a, b) => Number(a.id) - Number(b.id));
     const out = new Map<string, CellRecord>();
+    const prefix = `${this.course.provider}/`;
     for (const row of rows) {
-      if (row.provider === PROVIDER && String(row.challenge_key ?? '').startsWith(`${PROVIDER}/`) && !out.has(slugOf(row))) out.set(slugOf(row), row);
+      const key = String(row.challenge_key ?? '');
+      const slug = key.slice(prefix.length);
+      if (row.provider === this.course.provider && key.startsWith(prefix) && !out.has(slug)) out.set(slug, row);
     }
     return out;
   }
@@ -85,7 +98,7 @@ export class LearningClient {
     const out = new Map<string, Saved>();
     for (const [slug, c] of challenges) {
       const a = latest.get(Number(c.id));
-      if (a) out.set(slug, savedFromNotes(a.notes));
+      if (a) out.set(slug, savedFromNotes(a.notes, this.course.provider));
     }
     return out;
   }
@@ -99,9 +112,9 @@ export class LearningClient {
     if (found) return found;
     const created = await cellRequest(this.config, 'POST', '/v1/challenges', {
       body: {
-        challenge_key: challengeKey(chapter.slug), track: TRACK, challenge_type: 'quiz', provider: PROVIDER,
-        title: `บท ${chapter.no} ${chapter.title}`, description: chapter.en, url: `/learn/${chapter.slug}`,
-        category: 'security', estimated_minutes: chapter.minutes ?? null, is_external: 0, access_model: 'local',
+        challenge_key: challengeKey(chapter.slug, this.course.provider), track: this.course.track, challenge_type: 'quiz', provider: this.course.provider,
+        title: this.course.title(chapter), description: chapter.en, url: this.course.url(chapter.slug),
+        category: this.course.category, estimated_minutes: chapter.minutes ?? null, is_external: 0, access_model: 'local',
       },
     });
     if (!created || typeof created.id !== 'number') throw new CellError('upstream', this.config.cell.id);
@@ -120,7 +133,7 @@ export class LearningClient {
     const wasCompleted = todays?.status === 'completed';
     const body = {
       status, score_percent: score.percent,
-      notes: JSON.stringify({ source: PROVIDER, answers, done: score.done, right: score.right, total: score.total, saved_at: now.toISOString() }),
+      notes: JSON.stringify({ source: this.course.provider, answers, done: score.done, right: score.right, total: score.total, saved_at: now.toISOString() }),
       // First completion keeps its time; going back to in progress clears it.
       ...(status === 'completed' ? (wasCompleted ? {} : { completed_at: now.toISOString() }) : { completed_at: null }),
     };

@@ -10,8 +10,9 @@ import type { ModuleLink } from '@/lib/modules';
 const GROUPS = groupedModules();
 const ALL = GROUPS.flatMap((g) => g.modules);
 
-const isCurrent = (pathname: string, module: ModuleLink) =>
-  module.migrated && (pathname === module.href || pathname.startsWith(`${module.href}/`));
+/** The module a path belongs to. The longest address wins: /learn/expertise is its own module inside /learn. */
+const currentOf = (pathname: string): ModuleLink | undefined =>
+  ALL.filter((m) => m.migrated && (pathname === m.href || pathname.startsWith(`${m.href}/`))).sort((a, b) => b.href.length - a.href.length)[0];
 
 /**
  * Shell navigation. Wide screens: a sidebar with the modules in groups and a menu filter.
@@ -95,7 +96,7 @@ export default function ShellNav() {
     );
   }
 
-  const current = ALL.find((m) => isCurrent(pathname, m));
+  const current = currentOf(pathname);
   const needle = filter.trim().toLowerCase();
   const groups = needle
     ? GROUPS.map((g) => ({ ...g, modules: g.modules.filter((m) => `${m.label} ${m.description} ${g.label}`.toLowerCase().includes(needle)) })).filter((g) => g.modules.length)
@@ -125,7 +126,7 @@ export default function ShellNav() {
                 {g.modules.map((m) => (
                   <li key={m.id}>
                     {m.migrated ? (
-                      <Link href={m.href} aria-current={isCurrent(pathname, m) ? 'page' : undefined} onClick={pick}>{m.label}</Link>
+                      <Link href={m.href} aria-current={current?.id === m.id ? 'page' : undefined} onClick={pick}>{m.label}</Link>
                     ) : (
                       <a href={m.href} target="_blank" rel="noreferrer">{m.label} <span aria-hidden="true">↗</span><span className="shell-sr"> (เปิดแท็บใหม่)</span></a>
                     )}

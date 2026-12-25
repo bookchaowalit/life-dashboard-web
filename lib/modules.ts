@@ -31,6 +31,7 @@ export const MODULES: ModuleLink[] = [
   { id: 'diary', label: 'บันทึก', description: 'บันทึกประจำวัน บทเรียน และไอเดียล่าสุด (อ่านอย่างเดียว)', href: '/diary', migrated: true },
   { id: 'production', label: 'งานผลิต', description: 'คลังไฟล์ ส่งต่อข้ามเครื่องมือ ตรวจงาน ส่งมอบ', href: '/production', migrated: true, hidden: true },
   { id: 'learn', label: 'เรียน Security', description: 'หลักสูตร Auth Engineering 20 บท แผนภาพทีละขั้น ห้องทดลอง และ quiz ที่บันทึกผลเข้า learning', href: '/learn', migrated: true },
+  { id: 'expertise', label: 'ความเชี่ยวชาญ', description: 'สิ่งที่ควรเรียนต่อ ตารางความสามารถ บทเรียนพร้อมแบบทดสอบ และใบรับรอง', href: '/learn/expertise', migrated: true },
   { id: 'technology', label: 'ผลงานตามเทคโนโลยี', description: 'สาขาที่มีผลงานพิสูจน์แล้ว สาขาที่ยังขาด และความพร้อมของแต่ละงาน (อ่านอย่างเดียว)', href: '/technology', migrated: true },
   { id: 'knowledge', label: 'คลังความรู้', description: 'ค้นเอกสารและความสัมพันธ์', href: '/knowledge', migrated: true },
   { id: 'cloud', label: 'คลาวด์', description: 'ผู้ให้บริการ ค่าใช้จ่าย และทรัพยากร (อ่านอย่างเดียว)', href: '/cloud', migrated: true, hidden: true },
