@@ -6,7 +6,7 @@ export interface Task {
   project: string | null; category: string | null; completed_at: string | null; progress_percent: number;
   tags: string[];
 }
-export interface TaskFilters { status?: string[]; completed_from?: string; due_before?: string; include_archived?: boolean }
+export interface TaskFilters { status?: string[]; completed_from?: string; due_before?: string; include_archived?: boolean; numbers?: number[] }
 
 export const TASK_STATUSES = ['todo', 'in_progress', 'blocked', 'done', 'cancelled'] as const;
 export type TaskStatus = (typeof TASK_STATUSES)[number];
@@ -33,6 +33,7 @@ export class TasksClient {
     if (filters.completed_from) params.push(['completed_from', filters.completed_from]);
     if (filters.due_before) params.push(['due_before', filters.due_before]);
     if (filters.include_archived) params.push(['include_archived', 'true']);
+    for (const number of filters.numbers ?? []) params.push(['numbers', String(number)]);
     const items: Task[] = [];
     let after: number | null = null;
     for (let page = 0; page < MAX_PAGES; page += 1) {

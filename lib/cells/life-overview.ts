@@ -48,6 +48,10 @@ const isGenerated = (g: CellRecord) => /^(personal-)?role:/.test(String(g.domain
 /** Done by an AI. `agent:gate` marks a task only the owner may close, so that one is the owner's. */
 const isAgentTask = (t: Task) => !t.tags.includes('agent:gate') && t.tags.some((tag) => tag.startsWith('agent:'));
 
+const priorityOf = (value: unknown): number => (typeof value === 'number' ? value : 99);
+/** A finished step without a finish date counts from its last change. */
+const finished = (r: CellRecord) => ownerDay(r.completed_at ?? r.updated_at);
+
 const stepOrder = (a: LifeStep, b: LifeStep) =>
   Number(b.status === 'in_progress') - Number(a.status === 'in_progress')
   || (a.due ?? '9').localeCompare(b.due ?? '9') || a.priority - b.priority || a.sort - b.sort;
@@ -62,18 +66,22 @@ export function assessGoals(rows: GoalRows, taskRows: TaskRows | null, today: st
   };
   for (const t of rows.goalTasks) {
     add(Number(t.goal_id), { title: String(t.title ?? ''), status: String(t.status), due: ownerDay(t.due_date),
-      done: ownerDay(t.completed_at), priority: Number(t.priority) || 99, sort: Number(t.sort_order) || 0, number: null });
+      done: finished(t), priority: priorityOf(t.priority), sort: Number(t.sort_order) || 0, number: null });
   }
   const byNumber = new Map((taskRows?.tasks ?? []).map((t) => [t.number, t]));
   for (const link of taskRows?.links ?? []) {
     const t = byNumber.get(link.task);
     if (t) add(link.goal, { title: t.title, status: t.status, due: t.due_date, done: ownerDay(t.completed_at), priority: t.priority ?? 99, sort: 0, number: t.number });
   }
-  const context = new Map(rows.contextLinks.filter((l) => l.relation_type === 'primary').map((l) => [Number(l.goal_id), l.context_id]));
+  const contexts = new Map<number, unknown[]>(); // a goal may have more than one primary context
+  for (const l of rows.contextLinks) {
+    if (l.relation_type === 'primary') contexts.set(Number(l.goal_id), [...(contexts.get(Number(l.goal_id)) ?? []), l.context_id]);
+  }
 
   const open = rows.goals.filter((g) => OPEN_GOAL.includes(String(g.status)));
   const goals = open.filter((g) => !isGenerated(g)).map((g): LifeGoal => {
     const mine = steps.get(g.id) ?? [];
+    const about = contexts.get(g.id) ?? [undefined];
     const done = mine.filter((s) => ['done', 'completed'].includes(s.status));
     const todo = mine.filter((s) => ['todo', 'in_progress'].includes(s.status)).sort(stepOrder);
     const start = ownerDay(g.start_date);
@@ -89,8 +97,8 @@ export function assessGoals(rows: GoalRows, taskRows: TaskRows | null, today: st
       if (taskRows && !todo.length) flags.push('no_next_step');
     }
     return {
-      id: g.id, title: String(g.title ?? ''), status: String(g.status), area: areaOfContext(context.get(g.id)),
-      ownerOnly: ownerOnlyContext(context.get(g.id)), priority: Number(g.priority) || 99, start, due, when, flags,
+      id: g.id, title: String(g.title ?? ''), status: String(g.status), area: about.map(areaOfContext).find((a) => a !== null) ?? null,
+      ownerOnly: about.some(ownerOnlyContext), priority: priorityOf(g.priority), start, due, when, flags,
       next: todo[0] ?? null, done: done.length, total: mine.length, blocked: mine.filter((s) => s.status === 'blocked').length,
       lastDone, recorded: Number(g.progress_percent) || 0,
     };
@@ -114,13 +122,16 @@ export function countWorkload(tasks: Task[], today: string): Workload {
   };
 }
 
+const GOAL_REF = /^(?:empire:goals:goal:(?:legacy-)?)?(\d+)$/;
+const NUMBERS_PER_CALL = 100;
+
 async function goalLinks(client: CellClient): Promise<TaskRows['links']> {
   // A task may be tied to the same goal in several ways, and by an old or a new reference: once each.
   const out = new Map<string, TaskRows['links'][number]>();
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const rows = await client.items('/v1/task-links', [['target_type', 'goal'], ['limit', '500'], ['offset', String(page * 500)]]);
     for (const r of rows) {
-      const goal = /(\d+)$/.exec(String(r.target_ref ?? ''))?.[1];
+      const goal = GOAL_REF.exec(String(r.target_ref ?? ''))?.[1];
       if (goal) out.set(`${r.task_number}:${goal}`, { task: Number(r.task_number), goal: Number(goal) });
     }
     if (rows.length < 500) break;
@@ -131,24 +142,27 @@ async function goalLinks(client: CellClient): Promise<TaskRows['links']> {
 export async function loadLifeOverview(env: Env, options: LifeOptions = {}): Promise<LifeOverview> {
   const today = bangkokDate(options.now);
   const overrides = options.fetch ? { fetch: options.fetch } : {};
-  const [goalRows, tasks, links, habits, operating, time] = await Promise.all([
+  const [goalRows, tasks, linked, habits, operating, time] = await Promise.all([
     load('goals', async (): Promise<GoalRows> => {
       const client = new CellClient(resolveCell('goals', env, overrides));
       const [goals, goalTasks, contextLinks] = await Promise.all([client.list('goals'), client.list('goal-tasks'), client.list('goal-context-links')]);
       return { goals, goalTasks, contextLinks };
     }),
+    load('tasks', () => new TasksClient(resolveCell('tasks', env, overrides)).list({ status: ['todo', 'in_progress', 'blocked'] })),
+    // Finished tasks only by number, for the ones tied to a goal: the whole history is long and not needed.
     load('tasks', async () => {
-      // Apart, so that a long history of finished tasks cannot push open ones out of the page limit.
-      const client = new TasksClient(resolveCell('tasks', env, overrides));
-      const [open, done] = await Promise.all([
-        client.list({ status: ['todo', 'in_progress', 'blocked'] }), client.list({ status: ['done'], include_archived: true }),
-      ]);
-      return [...open, ...done];
+      const config = resolveCell('tasks', env, overrides);
+      const links = await goalLinks(new CellClient(config));
+      const numbers = [...new Set(links.map((l) => l.task))];
+      const calls: Array<Promise<Task[]>> = [];
+      for (let i = 0; i < numbers.length; i += NUMBERS_PER_CALL) {
+        calls.push(new TasksClient(config).list({ status: ['done'], include_archived: true, numbers: numbers.slice(i, i + NUMBERS_PER_CALL) }));
+      }
+      return { links, done: (await Promise.all(calls)).flat() };
     }),
-    load('tasks', () => goalLinks(new CellClient(resolveCell('tasks', env, overrides)))),
     loadHabits(env, options), loadOperating(env, options), loadTime(env, options),
   ]);
-  const taskRows = tasks.ok && links.ok ? { tasks: tasks.data, links: links.data } : null;
+  const taskRows = tasks.ok && linked.ok ? { tasks: [...tasks.data, ...linked.data.done], links: linked.data.links } : null;
   return {
     today, tasksKnown: taskRows !== null, habits, operating, time,
     goals: goalRows.ok ? { ok: true, data: assessGoals(goalRows.data, taskRows, today) } : goalRows,
