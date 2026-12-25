@@ -40,13 +40,17 @@ async function configured() {
 
 describe('technology numbers', () => {
   it('counts a field or subdomain only from a working project up', () => {
-    expect(totals(view)).toEqual({ fields: 2, fieldsProven: 1, subdomains: 4, subdomainsProven: 1, works: 2, demos: 2, caseStudies: 0, sellable: 1 });
+    expect(totals(view)).toEqual({ fields: 2, fieldsProven: 1, subdomains: 4, subdomainsProven: 1, works: 2, demos: 1, caseStudies: 0, sellable: 1 });
   });
   it('puts the gaps that could earn first, then building before studying', () => {
     expect(backlog(view).map((s) => s.id)).toEqual(['b/one', 'b/two', 'a/two']);
   });
   it('refuses a document of another shape', () => {
     expect(() => parseTechnology('{"schema_version":"other"}')).toThrow();
+    expect(parseTechnology(JSON.stringify(view)).works).toHaveLength(2);
+    for (const broken of [{ levels: undefined }, { measured_at: 'soon' }, { works: [{ id: 'w1' }] }, { fields: [{ id: 'a' }] }]) {
+      expect(() => parseTechnology(JSON.stringify({ ...view, ...broken }))).toThrow('unexpected document');
+    }
   });
 });
 

@@ -13,8 +13,11 @@
 .m-tech i.lv-5 { background: #3d6428; }
 .m-tech i.lv-6 { background: #1d3318; }
 .m-tech details { border-bottom: 1px solid #d3d4cb; }
-.m-tech summary { display: grid; grid-template-columns: minmax(0, 1fr) 126px 124px 168px; align-items: center; gap: 16px; min-height: 48px; padding: 8px 0; cursor: pointer; }
+.m-tech summary { display: grid; grid-template-columns: minmax(0, 1fr) 126px 124px 168px; align-items: center; gap: 16px; position: relative; min-height: 48px; padding: 8px 0 8px 20px; list-style: none; cursor: pointer; }
 .m-tech .tech-work summary { grid-template-columns: minmax(0, 1fr) 124px 168px; }
+.m-tech summary::-webkit-details-marker { display: none; }
+.m-tech summary::before { content: ""; position: absolute; left: 2px; top: 20px; width: 7px; height: 7px; border: solid #1d211f; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.m-tech details[open] > summary::before { transform: rotate(45deg); }
 .m-tech summary:focus-visible, .m-tech a:focus-visible { outline: 2px solid #1d211f; outline-offset: 2px; }
 .m-tech .tech-name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .m-tech .tech-name small, .m-tech .tech-count, .m-tech .tech-backlog small { color: #5a5f57; font-size: 13px; }
@@ -35,6 +38,6 @@
 @media (max-width: 760px) {
   .m-tech summary, .m-tech .tech-work summary { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
   .m-tech .tech-name { grid-column: 1 / -1; }
-  .m-tech .tech-field .tech-count { display: none; }
+  .m-tech .tech-field .tech-count { grid-column: 1 / -1; grid-row: 2; }
   .m-tech .tech-detail div { grid-template-columns: 1fr; gap: 0; padding: 6px 0; }
 }

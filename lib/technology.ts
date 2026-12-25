@@ -28,9 +28,17 @@ export interface TechnologyView {
 }
 export type LoadedTechnology = { ok: true; data: TechnologyView } | { ok: false; code: CellErrorCode; cell: string };
 
+const isDay = (value: unknown) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
+
+/** What the page reads without a fallback must be there, or it says "not available" instead of breaking. */
 export function parseTechnology(text: string): TechnologyView {
   const data = JSON.parse(text) as TechnologyView;
-  if (data?.schema_version !== SCHEMA || !Array.isArray(data.fields) || !Array.isArray(data.works)) throw new Error('unexpected document');
+  const whole = data?.schema_version === SCHEMA && isDay(data.measured_at)
+    && [data.fields, data.works, data.levels, data.could_not_check].every(Array.isArray)
+    && data.fields.every((f) => Array.isArray(f?.subdomains) && f.subdomains.every((s) => Array.isArray(s?.works) && Array.isArray(s.partial_works)))
+    && data.works.every((w) => w?.pack && typeof w.pack === 'object' && [w.limits, w.stack, w.sells, w.next].every(Array.isArray)
+      && (!w.last_commit || isDay(w.last_commit)));
+  if (!whole) throw new Error('unexpected document');
   return data;
 }
 
@@ -72,7 +80,7 @@ export function totals(view: TechnologyView): Totals {
   return {
     fields: view.fields.length, fieldsProven: view.fields.filter((f) => f.level >= PROVEN).length,
     subdomains: subdomains.length, subdomainsProven: subdomains.filter((s) => s.level >= PROVEN).length,
-    works: view.works.length, demos: view.works.filter((w) => w.pack.demo).length,
+    works: view.works.length, demos: view.works.filter((w) => w.demo).length,
     caseStudies: view.works.filter((w) => w.case_study).length,
     sellable: view.works.filter((w) => w.sells.length && w.level >= PROVEN).length,
   };
