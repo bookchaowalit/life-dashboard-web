@@ -29,7 +29,12 @@ const BY_CONTEXT = new Map(AREAS.flatMap((a) => CONTEXTS[a.id].map((id) => [id, 
 
 export const areaOfContext = (id: unknown): AreaId | null => BY_CONTEXT.get(Number(id)) ?? null;
 
-/** Personal money (17, 53), health and relationships: facts only, never a suggestion. The owner decides these alone. */
+/**
+ * Personal money (17, 53), health and relationships: facts only, never a suggestion. The owner decides these alone.
+ * A goal without a known area may be about any of them, so it is not suggested either.
+ */
 const PERSONAL_MONEY = new Set([17, 53]);
-export const ownerOnlyContext = (id: unknown): boolean =>
-  PERSONAL_MONEY.has(Number(id)) || ['health', 'relationships'].includes(areaOfContext(id) ?? '');
+export function ownerOnlyContext(id: unknown): boolean {
+  const area = areaOfContext(id);
+  return area === null || area === 'health' || area === 'relationships' || PERSONAL_MONEY.has(Number(id));
+}

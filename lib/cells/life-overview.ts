@@ -32,7 +32,6 @@ export interface LifeOverview {
   habits: Loaded<HabitsView>; operating: Loaded<OperatingView>; time: Loaded<TimeView>;
 }
 
-const GOAL_REF = 'empire:goals:goal:legacy-';
 const OPEN_GOAL = ['active', 'planning'];
 
 /** The owner's calendar day (Bangkok) of a date or timestamp. */
@@ -46,7 +45,8 @@ export function ownerDay(value: unknown): string | null {
 
 /** Goals a script made for every role in the catalog; the owner never picked them. */
 const isGenerated = (g: CellRecord) => /^(personal-)?role:/.test(String(g.domain ?? ''));
-const isAgentTask = (t: Task) => t.tags.some((tag) => tag.startsWith('agent:'));
+/** Done by an AI. `agent:gate` marks a task only the owner may close, so that one is the owner's. */
+const isAgentTask = (t: Task) => !t.tags.includes('agent:gate') && t.tags.some((tag) => tag.startsWith('agent:'));
 
 const stepOrder = (a: LifeStep, b: LifeStep) =>
   Number(b.status === 'in_progress') - Number(a.status === 'in_progress')
@@ -115,17 +115,17 @@ export function countWorkload(tasks: Task[], today: string): Workload {
 }
 
 async function goalLinks(client: CellClient): Promise<TaskRows['links']> {
-  const out: TaskRows['links'] = [];
+  // A task may be tied to the same goal in several ways, and by an old or a new reference: once each.
+  const out = new Map<string, TaskRows['links'][number]>();
   for (let page = 0; page < MAX_PAGES; page += 1) {
     const rows = await client.items('/v1/task-links', [['target_type', 'goal'], ['limit', '500'], ['offset', String(page * 500)]]);
     for (const r of rows) {
-      const ref = String(r.target_ref ?? '');
-      const goal = Number(ref.startsWith(GOAL_REF) ? ref.slice(GOAL_REF.length) : ref);
-      if (Number.isInteger(goal)) out.push({ task: Number(r.task_number), goal });
+      const goal = /(\d+)$/.exec(String(r.target_ref ?? ''))?.[1];
+      if (goal) out.set(`${r.task_number}:${goal}`, { task: Number(r.task_number), goal: Number(goal) });
     }
     if (rows.length < 500) break;
   }
-  return out;
+  return [...out.values()];
 }
 
 export async function loadLifeOverview(env: Env, options: LifeOptions = {}): Promise<LifeOverview> {
@@ -137,7 +137,14 @@ export async function loadLifeOverview(env: Env, options: LifeOptions = {}): Pro
       const [goals, goalTasks, contextLinks] = await Promise.all([client.list('goals'), client.list('goal-tasks'), client.list('goal-context-links')]);
       return { goals, goalTasks, contextLinks };
     }),
-    load('tasks', () => new TasksClient(resolveCell('tasks', env, overrides)).list({ status: ['todo', 'in_progress', 'blocked', 'done'] })),
+    load('tasks', async () => {
+      // Apart, so that a long history of finished tasks cannot push open ones out of the page limit.
+      const client = new TasksClient(resolveCell('tasks', env, overrides));
+      const [open, done] = await Promise.all([
+        client.list({ status: ['todo', 'in_progress', 'blocked'] }), client.list({ status: ['done'], include_archived: true }),
+      ]);
+      return [...open, ...done];
+    }),
     load('tasks', () => goalLinks(new CellClient(resolveCell('tasks', env, overrides)))),
     loadHabits(env, options), loadOperating(env, options), loadTime(env, options),
   ]);

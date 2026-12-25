@@ -56,7 +56,7 @@ function Goal({ g, tasksKnown }: { g: LifeGoal; tasksKnown: boolean }) {
 function Goals({ data, tasksKnown }: { data: GoalsPart; tasksKnown: boolean }) {
   const shown = data.goals.filter((g) => g.when !== 'someday');
   const now = data.goals.filter((g) => g.when === 'now');
-  const lost = shown.filter((g) => !g.area);
+  const lost = data.goals.filter((g) => !g.area);
   return (
     <>
       <div className="cells-totals">
