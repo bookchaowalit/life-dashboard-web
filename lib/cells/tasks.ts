@@ -4,6 +4,7 @@ import { cellRequest, CellError, dateOnly, MAX_PAGES, type CellConfig, type Para
 export interface Task {
   number: number; title: string; status: string; priority: number | null; due_date: string | null;
   project: string | null; category: string | null; completed_at: string | null; progress_percent: number;
+  tags: string[];
 }
 export interface TaskFilters { status?: string[]; completed_from?: string; due_before?: string; include_archived?: boolean }
 
@@ -18,6 +19,7 @@ function toTask(raw: Record<string, any>): Task {
     priority: typeof raw.priority === 'number' ? raw.priority : null, due_date: dateOnly(raw.due_date),
     project: raw.project ?? null, category: raw.category ?? null, completed_at: raw.completed_at ?? null,
     progress_percent: Number(raw.progress_percent) || 0,
+    tags: Array.isArray(raw.tags) ? raw.tags.map(String) : [],
   };
 }
 
