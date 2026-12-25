@@ -32,6 +32,7 @@ export type LoadedTechnology = { ok: true; data: TechnologyView } | { ok: false;
 
 const isDay = (value: unknown) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
 const isTexts = (value: unknown) => Array.isArray(value) && value.every((item) => typeof item === 'string');
+const areTexts = (...values: unknown[]) => isTexts(values);
 const isGap = (gap: Gap | null | undefined) => !gap || (typeof gap.plan === 'string' && (gap.sells === undefined || isTexts(gap.sells)));
 
 /** What the page reads without a fallback must be there, or it says "not available" instead of breaking. */
@@ -39,9 +40,11 @@ export function parseTechnology(text: string): TechnologyView {
   const data = JSON.parse(text) as TechnologyView;
   const whole = data?.schema_version === SCHEMA && isDay(data.measured_at)
     && [data.fields, data.works, data.levels].every(Array.isArray) && isTexts(data.could_not_check)
-    && data.levels.every((l) => typeof l?.level === 'number')
-    && data.fields.every((f) => Array.isArray(f?.subdomains) && f.subdomains.every((s) => s && isTexts(s.works) && isTexts(s.partial_works) && isGap(s.gap)))
+    && areTexts(data.contribution) && data.levels.every((l) => typeof l?.level === 'number' && areTexts(l.name_th))
+    && data.fields.every((f) => Array.isArray(f?.subdomains) && areTexts(f.id, f.name, f.name_th)
+      && f.subdomains.every((s) => s && areTexts(s.id, s.name) && isTexts(s.works) && isTexts(s.partial_works) && isGap(s.gap)))
     && data.works.every((w) => w?.pack && typeof w.pack === 'object' && [w.limits, w.stack, w.sells, w.next].every(isTexts)
+      && areTexts(w.id, w.name, w.problem, w.solution, w.repository ?? '', w.demo ?? '', w.case_study ?? '', w.production?.what ?? '')
       && (!w.last_commit || isDay(w.last_commit)));
   if (!whole) throw new Error('unexpected document');
   return data;
