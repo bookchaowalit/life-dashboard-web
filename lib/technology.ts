@@ -88,7 +88,8 @@ export function totals(view: TechnologyView): Totals {
   return {
     fields: view.fields.length, fieldsProven: view.fields.filter((f) => f.level >= PROVEN).length,
     subdomains: subdomains.length, subdomainsProven: subdomains.filter((s) => s.level >= PROVEN).length,
-    works: view.works.length, running: view.works.filter((w) => w.level >= RUNNING).length, demos: view.works.filter((w) => w.demo).length,
+    works: view.works.length, // A paid service reaches level 6 without a system of its own, so the production record decides too.
+    running: view.works.filter((w) => w.level >= RUNNING && w.production).length, demos: view.works.filter((w) => w.demo).length,
     caseStudies: view.works.filter((w) => w.case_study).length,
     sellable: view.works.filter((w) => w.sells.length && w.level >= PROVEN).length,
   };
