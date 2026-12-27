@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { LinkPending } from '@/components/link-pending';
 import { bangkokDate } from '@/lib/cells/core';
 import { type ModuleLink, VISIBLE_MODULES } from '@/lib/modules';
 import { describe, groupedModules, QUICK_IDS } from '@/lib/nav-groups';
@@ -27,7 +28,7 @@ function ModuleCard({ module, quick = false }: { module: ModuleLink; quick?: boo
   );
   const cls = quick ? 'shell-card is-quick' : 'shell-card';
   return module.migrated
-    ? <Link className={cls} href={module.href}>{body}</Link>
+    ? <Link className={cls} href={module.href}>{body}<LinkPending /></Link>
     : <a className={cls} href={module.href} target="_blank" rel="noreferrer">{body}</a>;
 }
 
