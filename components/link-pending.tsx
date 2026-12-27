@@ -28,5 +28,5 @@ export function LinkPending() {
 /** One for the whole app, outside the menu: on a phone the menu closes as soon as a link is pressed. */
 export function LoadingBar() {
   const busy = useSyncExternalStore(subscribe, () => opening > 0, () => false);
-  return <div className={busy ? 'shell-loading is-busy' : 'shell-loading'} role="status">{busy ? <span>กำลังเปิดหน้า…</span> : null}</div>;
+  return <div className={busy ? 'shell-loading is-busy' : 'shell-loading'} aria-live="polite">{busy ? <span>กำลังเปิดหน้า…</span> : null}</div>;
 }
