@@ -1,5 +1,6 @@
 import Link from 'next/link';
 
+import { LinkPending } from '@/components/link-pending';
 import type { CellRecord } from '@/lib/cells/cell-client';
 import type { DecisionDetail } from '@/lib/cells/loaders';
 
@@ -20,7 +21,7 @@ export function DecisionList({ items }: { items: CellRecord[] }) {
         {items.map((d) => (
           <li className="cells-row" key={d.id}>
             <div className="cells-row-main">
-              <strong><Link href={`/decisions/${d.id}`}>#{d.id} {isSensitive(d) ? HIDDEN : d.title}</Link></strong>
+              <strong><Link href={`/decisions/${d.id}`}>#{d.id} {isSensitive(d) ? HIDDEN : d.title}<LinkPending /></Link></strong>
               <span className="cells-meta">
                 <span className={`cells-pill st-${d.status}`}>{STATUS[d.status] ?? d.status}</span>
                 <span>{d.domain}</span>
@@ -40,7 +41,7 @@ export function DecisionDetailView({ data }: { data: DecisionDetail }) {
   const hidden = isSensitive(d);
   return (
     <>
-      <p><Link href="/decisions">← กลับรายการ</Link></p>
+      <p><Link href="/decisions">← กลับรายการ<LinkPending /></Link></p>
       <article className="cells-card">
         <header>
           <h2>#{d.id} {hidden ? HIDDEN : d.title}</h2>

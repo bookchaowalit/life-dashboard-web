@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useEffect, useId, useRef, useState } from 'react';
 
+import { LinkPending } from '@/components/link-pending';
 import { groupedModules } from '@/lib/nav-groups';
 import type { ModuleLink } from '@/lib/modules';
 
@@ -117,7 +118,7 @@ export default function ShellNav() {
           <span className="shell-sr">ค้นหาเมนู</span>
           <input id={`${panelId}-filter`} type="search" placeholder="ค้นหาเมนู" value={filter} onChange={(e) => setFilter(e.target.value)} />
         </label>
-        <Link href="/" className={pathname === '/' ? 'shell-home-link is-current' : 'shell-home-link'} aria-current={pathname === '/' ? 'page' : undefined} onClick={pick}>หน้าแรก</Link>
+        <Link href="/" className={pathname === '/' ? 'shell-home-link is-current' : 'shell-home-link'} aria-current={pathname === '/' ? 'page' : undefined} onClick={pick}>หน้าแรก<LinkPending /></Link>
         <div className="shell-groups">
           {groups.map((g) => (
             <section key={g.id} className="shell-group" aria-labelledby={`${panelId}-${g.id}`}>
@@ -126,7 +127,7 @@ export default function ShellNav() {
                 {g.modules.map((m) => (
                   <li key={m.id}>
                     {m.migrated ? (
-                      <Link href={m.href} aria-current={current?.id === m.id ? 'page' : undefined} onClick={pick}>{m.label}</Link>
+                      <Link href={m.href} aria-current={current?.id === m.id ? 'page' : undefined} onClick={pick}>{m.label}<LinkPending /></Link>
                     ) : (
                       <a href={m.href} target="_blank" rel="noreferrer">{m.label} <span aria-hidden="true">↗</span><span className="shell-sr"> (เปิดแท็บใหม่)</span></a>
                     )}
