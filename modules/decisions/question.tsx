@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+import { LinkPending } from '@/components/link-pending';
+
 import type { CellRecord } from '@/lib/cells/cell-client';
 import type { DecisionDetail } from '@/lib/cells/loaders';
 import { isWaiting, readComparison, type Comparison } from '@/lib/owner-questions';
@@ -34,6 +36,7 @@ export function QuestionQueue({ items }: { items: CellRecord[] }) {
                     <strong>{c.question}</strong>
                     <span>{best ? `AI แนะนำ: ${best.title}` : `${c.options.length} ทางเลือก`}</span>
                     <small>{from(d, c)}</small>
+                    <LinkPending />
                   </Link>
                 </li>
               );
@@ -45,7 +48,7 @@ export function QuestionQueue({ items }: { items: CellRecord[] }) {
         <section className="cells-section" aria-label="ตอบไปล่าสุด">
           <h2>ตอบไปล่าสุด</h2>
           <ul className="cells-list compact">
-            {answered.map((d) => <li key={d.id}><Link href={`/decisions/${d.id}`}>{d.title}</Link> · {outcome(d) ?? d.action_status}</li>)}
+            {answered.map((d) => <li key={d.id}><Link href={`/decisions/${d.id}`}>{d.title}<LinkPending /></Link> · {outcome(d) ?? d.action_status}</li>)}
           </ul>
         </section>
       )}
@@ -64,7 +67,7 @@ export function QuestionView({ data, next }: { data: DecisionDetail; next: strin
   const chosen = c.options.find((o) => o.id === answer?.metadata?.choice);
   return (
     <>
-      <p><Link href="/decisions">← กลับรายการ</Link></p>
+      <p><Link href="/decisions">← กลับรายการ<LinkPending /></Link></p>
       <p className="question-why">{c.why}</p>
       <p className="cells-meta">
         <span>{from(d, c)}</span>
