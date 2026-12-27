@@ -12,7 +12,7 @@ export const SPACE = 'knowledge-base';
 export interface DocumentStore {
   /** The text of one document. */
   read(path: string): Promise<string>;
-  /** The paths under a prefix, at most 100. */
+  /** The paths under a prefix, at most 1000 (the most the store gives at once). */
   list(prefix: string): Promise<string[]>;
 }
 
@@ -46,7 +46,7 @@ export async function openStore(session: OwnerSession, env: Env, doFetch: FetchL
       return body.document?.content ?? '';
     },
     async list(prefix) {
-      const body = await get<{ documents?: Array<{ path?: unknown }> }>('documents', { space: SPACE, prefix, limit: '100' });
+      const body = await get<{ documents?: Array<{ path?: unknown }> }>('documents', { space: SPACE, prefix, limit: '1000' });
       return (body.documents ?? []).map((d) => d?.path).filter((p): p is string => typeof p === 'string');
     },
   };

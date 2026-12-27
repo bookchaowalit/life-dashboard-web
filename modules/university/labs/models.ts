@@ -41,7 +41,7 @@ const heart: SliderLab = {
     const rest = cardiac(70, 70, 50);
     return {
       readouts: [{ label: 'เลือดที่สูบต่อนาที', value: `${number(output)} ลิตร` }, { label: 'ออกซิเจนที่ใช้ต่อนาที', value: `${number(oxygen, 0)} มล.` }],
-      say: `ใช้ออกซิเจน ${number(oxygen / rest.oxygen)} เท่าของตอนพัก โดยหัวใจสูบเลือด ${number(output / rest.output)} เท่า ส่วนที่เหลือมาจากการดึงออกซิเจนจากเลือดมากขึ้น`,
+      say: `ใช้ออกซิเจน ${number(oxygen / rest.oxygen)} เท่าของตอนพัก โดยหัวใจสูบเลือด ${number(output / rest.output)} เท่า ${difference === 50 ? 'ดึงออกซิเจนจากเลือดเท่าตอนพัก' : `และดึงออกซิเจนจากเลือดแต่ละลิตร ${number(difference / 50)} เท่า`}`,
       plot: {
         x: 'ชีพจร (ครั้งต่อนาที)', y: 'ออกซิเจนที่ใช้ (มล. ต่อนาที)', yMin: 0, mark: { x: rate, y: oxygen, label: 'ค่าที่เลือก' },
         series: [{ name: 'ค่าที่เลือก', points: line(stroke, difference) }, { name: 'แบบตอนพัก (70 มล., 50 มล./ลิตร)', points: line(70, 50), dashed: true }],
@@ -231,7 +231,7 @@ const queue: SliderLab = {
     const steady = Number.isFinite(theory.count);
     return {
       readouts: [
-        { label: 'ใช้งานผู้ให้บริการ', value: `${number(100 * theory.busy, 0)}%` }, { label: 'คนในระบบเฉลี่ย (สูตร)', value: steady ? number(theory.count) : 'โตไม่หยุด' },
+        { label: 'ภาระงานเทียบกับกำลัง', value: `${number(100 * theory.busy, 0)}%` }, { label: 'คนในระบบเฉลี่ย (สูตร)', value: steady ? number(theory.count) : 'โตไม่หยุด' },
         { label: 'เวลาในระบบเฉลี่ย (สูตร)', value: steady ? `${number(theory.minutes)} นาที` : 'โตไม่หยุด' }, { label: 'คนเฉลี่ยของวันนี้ (จำลอง)', value: number(day.mean) },
       ],
       say: steady ? 'วันเดียวต่างจากสูตรได้มาก เพราะสูตรเป็นค่าเฉลี่ยระยะยาว ลองเปลี่ยนวันที่สุ่ม แล้วดูว่ายิ่งใช้งานใกล้เต็ม คิวยิ่งแกว่ง' : 'มาถึงเร็วกว่าหรือเท่ากับที่บริการได้ คิวจึงยาวขึ้นเรื่อย ๆ',

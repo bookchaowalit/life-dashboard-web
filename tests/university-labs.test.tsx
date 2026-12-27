@@ -101,6 +101,13 @@ describe('laboratory models', () => {
 });
 
 describe('laboratory pages', () => {
+  it('every slider has its own name, and the heart lab says which way extraction went', () => {
+    const html = renderToStaticMarkup(<Lab id="heart-output" title="x" />);
+    for (const [, id, name] of html.matchAll(/<label for="([^"]+)">([^<]+)<\/label>/g)) expect(html, name).toContain(`<input id="${id}" type="range"`);
+    expect([...html.matchAll(/<label for=/g)]).toHaveLength(3);
+    expect(SLIDERS['heart-output'].run({ rate: 70, stroke: 70, difference: 30 }).say).toContain('0.6 เท่า');
+    expect(SLIDERS['heart-output'].run({ rate: 70, stroke: 70, difference: 30 }).say).not.toContain('มากขึ้น');
+  });
   it('every lab of the catalog renders', () => {
     expect(LABS).toHaveLength(13);
     expect(new Set(LABS.map((l) => l.id)).size).toBe(13);

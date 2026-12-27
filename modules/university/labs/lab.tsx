@@ -1,6 +1,6 @@
 'use client';
 
-import { type FormEvent, type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { type FormEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ACCOUNTS, CAFE, cents, CLAIMS, type Control, type Entry, entryProblem, INTERVALS, ledger, likeness, moveOnce, nearestVowel, note, seeded, SIZE, SLIDERS, startValues, town, truthTable, unhappy, type Values, VOWELS,
 } from './models';
@@ -8,12 +8,13 @@ import { Plot, PlotTable, short } from './plot';
 import { playNotes, playVowel } from './sound';
 
 function Slider({ control: c, value, onChange }: { control: Control; value: number; onChange: (value: number) => void }) {
+  const id = useId();
   return (
-    <label className="uni-slider">
-      <span>{c.label}</span>
-      <output>{`${short(value)}${c.unit ? ` ${c.unit}` : ''}`}</output>
-      <input type="range" min={c.min} max={c.max} step={c.step} value={value} aria-valuetext={`${short(value)} ${c.unit}`} onChange={(e) => onChange(Number(e.target.value))} />
-    </label>
+    <div className="uni-slider">
+      <label htmlFor={id}>{c.label}</label>
+      <output htmlFor={id}>{`${short(value)}${c.unit ? ` ${c.unit}` : ''}`}</output>
+      <input id={id} type="range" min={c.min} max={c.max} step={c.step} value={value} aria-valuetext={`${short(value)} ${c.unit}`} onChange={(e) => onChange(Number(e.target.value))} />
+    </div>
   );
 }
 
