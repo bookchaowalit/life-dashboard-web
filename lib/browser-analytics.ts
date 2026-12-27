@@ -72,7 +72,7 @@ export function readConfig(
 }
 
 // What the owner studies is as private as the rest: the name of a lesson, course or lab becomes ":id" too.
-const STUDY = /^(\/learn\/(?:expertise|university(?:\/labs)?))\/(?!labs(?:\/|$)|research$)[^/]+/;
+const STUDY = /^(\/learn\/(?:expertise|university\/labs|university(?!\/(?:labs|research)(?:\/|$))))\/[^/]+/;
 
 // Path only: no origin, query string or fragment; id-like segments become ":id".
 export function sanitizePath(url: string): string {

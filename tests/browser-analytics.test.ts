@@ -281,7 +281,8 @@ describe('path sanitising', () => {
     const cases = {
       '/learn': '/learn', '/learn/expertise': '/learn/expertise', '/learn/expertise/kite-lines': '/learn/expertise/:id', '/learn/expertise/kite-lines/quiz': '/learn/expertise/:id/quiz',
       '/learn/university': '/learn/university', '/learn/university/kite-1-1': '/learn/university/:id', '/learn/university/kite-1-1/quiz?x=1': '/learn/university/:id/quiz',
-      '/learn/university/labs/kite-wind': '/learn/university/labs/:id', '/learn/university/research': '/learn/university/research',
+      '/learn/university/labs/kite-wind': '/learn/university/labs/:id', '/learn/university/research': '/learn/university/research', '/learn/university/labs': '/learn/university/labs',
+      '/learn/expertise/labs': '/learn/expertise/:id', '/learn/expertise/research': '/learn/expertise/:id',
     };
     for (const [input, expected] of Object.entries(cases)) expect(sanitizePath(input), input).toBe(expected);
   });

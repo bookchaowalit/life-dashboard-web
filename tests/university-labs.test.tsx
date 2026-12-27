@@ -118,6 +118,10 @@ describe('laboratory pages', () => {
       for (const s of plot.series) for (const p of s.points) expect(p.every(Number.isFinite)).toBe(true);
     }
   });
+  it('a line that lies on the axis crosses it everywhere', () => {
+    expect(SLIDERS['function-graph'].run({ a: 0, b: 0, c: 0 }).readouts[2].value).toBe('ทุกจุด');
+    expect(SLIDERS['function-graph'].run({ a: 0, b: 0, c: 3 }).readouts[2].value).toBe('ไม่ตัด');
+  });
   it('axis steps are round and cover the range, and a line is read between its points', () => {
     expect(ticks(0, 100)).toEqual([0, 50, 100]);
     expect(ticks(-10, 10, 4)).toEqual([-10, -5, 0, 5, 10]);

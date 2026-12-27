@@ -116,8 +116,8 @@ function Tones() {
             const off = cents(root * i.pure, equal);
             return (
               <tr key={i.id}><th scope="row">{i.name}</th>
-                <td><button type="button" className="uni-quiet" aria-label={`ฟัง${i.name}แบบแบ่งเท่า`} onClick={() => hear(playNotes([[root], [equal], [root, equal]]))}>{equal.toFixed(1)}</button></td>
-                <td><button type="button" className="uni-quiet" aria-label={`ฟัง${i.name}แบบบริสุทธิ์`} onClick={() => hear(playNotes([[root], [root * i.pure], [root, root * i.pure]]))}>{(root * i.pure).toFixed(1)}</button></td>
+                <td><button type="button" className="uni-quiet" aria-label={`ฟัง${i.name}แบบแบ่งเท่า ${equal.toFixed(1)} เฮิรตซ์`} onClick={() => hear(playNotes([[root], [equal], [root, equal]]))}>{equal.toFixed(1)}</button></td>
+                <td><button type="button" className="uni-quiet" aria-label={`ฟัง${i.name}แบบบริสุทธิ์ ${(root * i.pure).toFixed(1)} เฮิรตซ์`} onClick={() => hear(playNotes([[root], [root * i.pure], [root, root * i.pure]]))}>{(root * i.pure).toFixed(1)}</button></td>
                 <td>{Math.abs(off) < 0.05 ? 'ตรงกัน' : `${off > 0 ? '+' : '−'}${Math.abs(off).toFixed(1)}`}</td></tr>
             );
           })}</tbody>

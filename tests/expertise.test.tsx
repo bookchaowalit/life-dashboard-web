@@ -171,6 +171,8 @@ describe('expertise pages', () => {
     const html = renderToStaticMarkup(<Expertise overview={ready(certificates('ใช่'))} practice={practice} />);
     expect(html).toContain('ตอนนี้ระดับ 0 ศูนย์');
     expect(html).not.toContain('ได้แล้ว</span>');
+    const more = { ...ready(), status: { ok: true as const, data: { ...status, counts: { certifications: 2, certifications_held: 1 } } } };
+    expect(renderToStaticMarkup(<Expertise overview={more} practice={practice} />)).toContain('ตรวจไม่ได้</span>'); // one is held, but the list does not say which
   });
   it('one part that fails leaves the others readable', () => {
     const html = renderToStaticMarkup(<Expertise overview={{ ...ready(), status: { ok: false, code: 'upstream', cell: 'Knowledge' } }} practice={new Map()} />);

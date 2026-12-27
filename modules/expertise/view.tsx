@@ -115,7 +115,7 @@ function CertificateRow({ certificate: c, known }: { certificate: Certificate; k
 function Certificates({ groups, known }: { groups: CertificateGroup[]; known: boolean }) {
   return (
     <>
-      {!known && <p className="exp-error" role="alert">อ่านสถานะความสามารถไม่ได้ตอนนี้ จึงยังบอกไม่ได้ว่าใบไหนได้แล้ว</p>}
+      {!known && <p className="exp-error" role="alert">ข้อมูลใบรับรองสองแหล่งไม่ตรงกันหรืออ่านไม่ได้ จึงยังบอกไม่ได้ว่าใบไหนได้แล้ว</p>}
       <p className="exp-muted">ราคาและเงื่อนไขเปลี่ยนได้ เปิดหน้าทางการตรวจซ้ำก่อนจ่ายเงินทุกครั้ง</p>
       {groups.map((g, i) => (
         <details key={g.name} className="exp-group" open={i === 0}>
@@ -156,7 +156,7 @@ export function Expertise({ overview, practice }: { overview: Overview; practice
       </section>
       <section className="cells-section" id="certificates">
         <h2>ใบรับรอง</h2>
-        <Gate result={certificates}>{(groups) => <Certificates groups={groups} known={status.ok} />}</Gate>
+        <Gate result={certificates}>{(groups) => <Certificates groups={groups} known={status.ok && status.data.counts.certifications_held === groups.flatMap((g) => g.certificates).filter((c) => c.held).length} />}</Gate>
       </section>
     </div>
   );

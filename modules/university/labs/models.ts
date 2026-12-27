@@ -65,13 +65,13 @@ const graph: SliderLab = {
   controls: [control('a', 'a', -3, 3, 0.5, 1), control('b', 'b', -10, 10, 1, -6), control('c', 'c', -10, 10, 1, 5)],
   run: ({ a, b, c }) => {
     const { at, vertex, discriminant, roots } = quadratic(a, b, c);
-    const crossing = roots.length ? roots.map((r) => number(r, 2)).join(' และ ') : 'ไม่ตัด';
+    const crossing = !a && !b && !c ? 'ทุกจุด' : roots.length ? roots.map((r) => number(r, 2)).join(' และ ') : 'ไม่ตัด';
     return {
       readouts: [
         { label: 'จุดยอด', value: vertex ? `(${number(vertex.x, 2)}, ${number(vertex.y, 2)})` : 'ไม่มี (เส้นตรง)' },
         { label: 'b² − 4ac', value: discriminant === null ? '-' : number(discriminant, 2) }, { label: 'ตัดแกน x ที่', value: crossing },
       ],
-      say: !vertex ? 'a เป็นศูนย์ กราฟจึงเป็นเส้นตรง ความชันคือ b'
+      say: !vertex ? (!b && !c ? 'ทุกค่าเป็นศูนย์ กราฟทับแกน x ทั้งเส้น' : 'a เป็นศูนย์ กราฟจึงเป็นเส้นตรง ความชันคือ b')
         : `${a > 0 ? 'กราฟหงาย จุดยอดเป็นค่าต่ำสุด' : 'กราฟคว่ำ จุดยอดเป็นค่าสูงสุด'} ${roots.length === 2 ? 'ตัดแกน x สองจุด' : roots.length === 1 ? 'แตะแกน x จุดเดียว' : 'ไม่ตัดแกน x เพราะ b² − 4ac เป็นลบ'}`,
       plot: { x: 'x', y: 'y', yMin: -30, yMax: 30, series: [{ name: 'y = ax² + bx + c', points: range(-10, 10, 120).map((x) => [x, at(x)]) }], ...(vertex ? { mark: { ...vertex, label: 'จุดยอด' } } : {}) },
     };
