@@ -59,6 +59,15 @@ export function savedFromNotes(notes: unknown, provider: string = PROVIDER): Sav
   } catch { return none; }
 }
 
+/** The state the owner gave a course, from an assignment's notes; null when the notes are not ours. */
+export function stateFromNotes(notes: unknown, provider: string): string | null {
+  if (typeof notes !== 'string' || !notes.startsWith('{')) return null;
+  try {
+    const parsed = JSON.parse(notes) as { source?: string; state?: unknown };
+    return parsed?.source === provider && typeof parsed.state === 'string' ? parsed.state : null;
+  } catch { return null; }
+}
+
 export const answersFromNotes = (notes: unknown): Answers => savedFromNotes(notes).answers;
 
 /** Newest day first; within a day the lowest id, so concurrent duplicates always resolve to the same row. */
@@ -103,6 +112,18 @@ export class LearningClient {
     return out;
   }
 
+  /** The newest state of each course, for a set of courses that is ticked off rather than quizzed. */
+  async states(): Promise<Map<string, string>> {
+    const challenges = await this.challenges();
+    const latest = await this.latest([...challenges.values()].map((c) => Number(c.id)));
+    const out = new Map<string, string>();
+    for (const [slug, c] of challenges) {
+      const state = stateFromNotes(latest.get(Number(c.id))?.notes, this.course.provider);
+      if (state) out.set(slug, state);
+    }
+    return out;
+  }
+
   async savedAnswers(): Promise<Map<string, Answers>> {
     return new Map([...(await this.saved())].map(([slug, s]) => [slug, s.answers]));
   }
@@ -125,15 +146,26 @@ export class LearningClient {
   /** Records today's quiz state for one chapter: one assignment per chapter per Bangkok day. */
   async saveQuiz(chapter: CourseChapter, answers: Answers, key: number[], now: Date = new Date()): Promise<QuizScore & { status: string }> {
     const score = scoreQuiz(answers, key);
+    const status = score.done >= score.total ? 'completed' : 'in_progress';
+    await this.record(chapter, status, { answers, done: score.done, right: score.right, total: score.total }, now, score.percent);
+    return { ...score, status };
+  }
+
+  /** Records the state of one course as today's assignment. */
+  async saveState(chapter: CourseChapter, state: string, done: boolean, more: Record<string, string> = {}, now: Date = new Date()): Promise<void> {
+    await this.record(chapter, done ? 'completed' : 'in_progress', { state, ...more }, now);
+  }
+
+  /** One assignment per chapter per Bangkok day: today's is changed, a new day gets a new one. */
+  private async record(chapter: CourseChapter, status: string, notes: Record<string, unknown>, now: Date, percent?: number): Promise<void> {
     const challenge = await this.ensureChallenge(chapter, await this.challenges());
     const today = bangkokDate(now);
-    const status = score.done >= score.total ? 'completed' : 'in_progress';
     const rows = [...await this.cells.list('challenge-assignments', { challenge_id: Number(challenge.id) }, 'desc')].sort(newest);
     const todays = rows.find((row) => String(row.assignment_date ?? '').slice(0, 10) === today);
     const wasCompleted = todays?.status === 'completed';
     const body = {
-      status, score_percent: score.percent,
-      notes: JSON.stringify({ source: this.course.provider, answers, done: score.done, right: score.right, total: score.total, saved_at: now.toISOString() }),
+      status, ...(percent === undefined ? {} : { score_percent: percent }),
+      notes: JSON.stringify({ source: this.course.provider, ...notes, saved_at: now.toISOString() }),
       // First completion keeps its time; going back to in progress clears it.
       ...(status === 'completed' ? (wasCompleted ? {} : { completed_at: now.toISOString() }) : { completed_at: null }),
     };
@@ -141,6 +173,5 @@ export class LearningClient {
     else await cellRequest(this.config, 'POST', '/v1/challenge-assignments', {
       body: { challenge_id: Number(challenge.id), assignment_date: today, started_at: now.toISOString(), ...body },
     });
-    return { ...score, status };
   }
 }

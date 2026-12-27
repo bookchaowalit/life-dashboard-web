@@ -1672,6 +1672,103 @@ modules:
     - tests/expertise.test.tsx::a failed sheet returns no answer from the key
     - tests/expertise.test.tsx::keeps a pass as practice under its own provider
     status: ใช้งานในโค้ด
+  - id: FL-091
+    name: ดูผังวิชา บทเรียน และงานวิจัยของมหาวิทยาลัยส่วนตัว
+    actor: เจ้าของ
+    trigger: เปิด /learn/university
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่าน catalog.json และบทเรียนจากคลังความรู้ตอนเปิดหน้า
+    - อ่านความคืบหน้าจาก Learning API ถ้ามี
+    - แสดงวิชาที่ควรเรียนต่อ 13 ศาสตร์ ผังวิชา และงานวิจัย
+    result: เห็นว่าควรเรียนอะไรต่อ ต้องเรียนอะไรก่อน และเปิดบทเรียนได้
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - เอกสารอ่านไม่ได้หรือผิดรูปแบบ → แสดง ไม่พร้อมใช้งาน
+    - อ่านความคืบหน้าไม่ได้ → หน้าอื่นยังใช้ได้ พร้อมข้อความบอก
+    - ไม่มีรายวิชานั้น → 404
+    details:
+    - repo เป็นสาธารณะ จึงไม่มีความคืบหน้าหรือเนื้อหาส่วนตัวในโค้ดหรือเทสต์
+    - บทเรียนที่ยังไม่ผ่านการตรวจซ้ำในฉบับปัจจุบันจะบอกไว้เหนือบทเรียน
+    rules:
+    - BR-02
+    data:
+    - Knowledge API (อ่าน)
+    - Learning API (อ่าน)
+    screens:
+    - app/learn/university/page.tsx
+    - app/learn/university/[course]/page.tsx
+    - app/learn/university/research/page.tsx
+    api: []
+    code:
+    - lib/university.ts::loadCatalog
+    - lib/university.ts::suggestions
+    - modules/university/view.tsx::University
+    tests:
+    - tests/university.test.tsx::suggests what was begun, then the term, and never a course whose ground is missing
+    - tests/university.test.tsx::shows the tree, the fields and what comes first
+    status: ใช้งานในโค้ด
+  - id: FL-092
+    name: เริ่มหรือจบรายวิชา และทำแบบทดสอบของรายวิชา
+    actor: เจ้าของ
+    trigger: กดเริ่มเรียน จบวิชา หรือส่งแบบทดสอบ
+    steps:
+    - ตรวจ Host, Origin, session และรูปแบบคำขอ
+    - ตรวจว่ารายวิชามีอยู่ในหลักสูตร
+    - การจบวิชาต้องครบสามข้อของหลักสูตร
+    - แบบทดสอบตรวจที่เซิร์ฟเวอร์ทั้งชุด ส่งเฉลยกลับเมื่อผ่านเท่านั้น
+    - บันทึกใน Learning API
+    result: สถานะของรายวิชาและผลฝึกถูกบันทึก
+    exceptions:
+    - ไม่ครบสามข้อ → 400 ไม่บันทึก
+    - บันทึกไม่ได้ → แสดงข้อความ สถานะเดิมไม่เปลี่ยน
+    details:
+    - แยก provider university กับ university-practice ไม่ปนกับหลักสูตรอื่น
+    - ไม่เปลี่ยนระดับความสามารถในหน้าความเชี่ยวชาญ
+    rules:
+    - BR-02
+    data:
+    - Knowledge API (อ่าน)
+    - Learning API (อ่าน/เขียน)
+    screens:
+    - app/learn/university/[course]/page.tsx
+    - app/learn/university/[course]/quiz/page.tsx
+    api:
+    - POST /api/owner/learning/university
+    - POST /api/owner/learning/university/quiz
+    code:
+    - modules/university/progress.ts::readState
+    - lib/cells/learning.ts::LearningClient
+    tests:
+    - tests/university.test.tsx::a course is finished only with all three proofs
+    - tests/university.test.tsx::keeps a state and a quiz result under their own providers
+    status: ใช้งานในโค้ด
+  - id: FL-093
+    name: ใช้ห้องทดลองจำลอง
+    actor: เจ้าของ
+    trigger: เปิด /learn/university/labs/<lab>
+    steps:
+    - เลือกค่าหรือกดปุ่มในห้องทดลอง
+    - browser คำนวณและวาดผลทันที
+    result: เห็นตัวเลข กราฟ และคำอธิบายที่เปลี่ยนตามค่า
+    exceptions:
+    - ไม่มีห้องนั้น → 404
+    - อุปกรณ์เล่นเสียงไม่ได้ → แสดงข้อความ
+    details:
+    - มี 13 ห้อง ศาสตร์ละหนึ่งห้อง ไม่ส่งข้อมูลออกจาก browser
+    - ทุกห้องบอกข้อจำกัดของแบบจำลอง
+    rules:
+    - BR-02
+    data: []
+    screens:
+    - app/learn/university/labs/[lab]/page.tsx
+    api: []
+    code:
+    - modules/university/labs/models.ts::SLIDERS
+    - modules/university/labs/lab.tsx::Lab
+    tests:
+    - tests/university-labs.test.tsx::every lab of the catalog renders
+    status: ใช้งานในโค้ด
 - id: M12
   name: คลังความรู้
   purpose: ค้นและอ่านเอกสารความรู้ของเจ้าของ

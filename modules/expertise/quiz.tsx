@@ -12,7 +12,7 @@ const SHOWN = ['ก', 'ข', 'ค', 'ง'];
  * One sheet of a lesson's quiz. The browser never has the key: the server marks the whole sheet once, names the
  * wrong questions, and sends the answers only after a pass. A new try is a new sheet in a new order.
  */
-export function Quiz({ sheet, lessonHref }: { sheet: QuizSheet; lessonHref: string }) {
+export function Quiz({ sheet, lessonHref, endpoint = '/api/owner/learning/expertise', passedNote }: { sheet: QuizSheet; lessonHref: string; endpoint?: string; passedNote?: string }) {
   const router = useRouter();
   const [refreshing, startRefresh] = useTransition();
   const [answers, setAnswers] = useState<Record<string, string>>({});
@@ -30,7 +30,7 @@ export function Quiz({ sheet, lessonHref }: { sheet: QuizSheet; lessonHref: stri
     setSending(true);
     setError(null);
     try {
-      const response = await fetch('/api/owner/learning/expertise', {
+      const response = await fetch(endpoint, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ slug: sheet.slug, bank: sheet.bank, answers }),
       });
@@ -53,7 +53,7 @@ export function Quiz({ sheet, lessonHref }: { sheet: QuizSheet; lessonHref: stri
         <div className={result.passed ? 'exp-outcome is-passed' : 'exp-outcome'} ref={outcome} tabIndex={-1}>
           <h2>{result.passed ? `ผ่านรอบฝึก ถูก ${result.right} จาก ${result.total} ข้อ` : `ยังไม่ผ่าน ถูก ${result.right} จาก ${result.total} ข้อ`}</h2>
           {result.passed
-            ? <p>ผลนี้เป็นการฝึก ระดับความสามารถยังไม่เปลี่ยน ถ้าจะใช้เป็นหลักฐาน ให้ทำชุดจริงในเทอร์มินัลด้วย <code>{`expertise.py quiz start ${sheet.slug}`}</code> แล้วยืนยันเอง เฉลยอยู่ใต้แต่ละข้อ</p>
+            ? passedNote ? <p>{passedNote}</p> : <p>ผลนี้เป็นการฝึก ระดับความสามารถยังไม่เปลี่ยน ถ้าจะใช้เป็นหลักฐาน ให้ทำชุดจริงในเทอร์มินัลด้วย <code>{`expertise.py quiz start ${sheet.slug}`}</code> แล้วยืนยันเอง เฉลยอยู่ใต้แต่ละข้อ</p>
             : <p>{`ข้อที่ผิด: ${result.wrong.map(numberOf).sort((a, b) => a - b).join(', ')} กลับไปอ่านบทเรียนแล้วเริ่มชุดใหม่ เฉลยจะแสดงเมื่อผ่าน`}</p>}
           {!result.saved && <p>บันทึกผลฝึกครั้งนี้ไม่สำเร็จ คะแนนจะไม่ขึ้นในหน้ารวม</p>}
           <div className="exp-actions">
