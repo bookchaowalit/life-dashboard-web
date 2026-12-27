@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { rowsWithKeys } from '@/lib/row-keys';
 import { ApiError, getOverview, pageSize } from './api';
 import type { Filters, Overview, Service } from './api';
@@ -63,7 +63,7 @@ export default function SaasClient() {
   const activeUseCase = useCase || useCases[0] || '';
   function refresh() { setFilters(current => ({ ...current })); }
   function filter(patch: Partial<Filters>) { setFilters(current => ({ ...current, ...patch, offset: 0 })); }
-  function search(event: FormEvent) { event.preventDefault(); filter({ q: query.trim() }); }
+  function search(event: SubmitEvent) { event.preventDefault(); filter({ q: query.trim() }); }
   const summary = data?.summary;
   const total = summary?.services_matched || 0;
   const active = Boolean(filters.q || filters.category || filters.card || filters.commercial);
