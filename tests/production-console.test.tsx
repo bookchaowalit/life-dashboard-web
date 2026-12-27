@@ -173,6 +173,11 @@ describe("FL-062 artifact detail and lineage", () => {
     await pick();
     await click(byText(view.container, "ul.tree button", "data.csv")); await flush();
     expect(calls.some((c) => c.url === `/api/production/v1/artifacts/${ID_C}`)).toBe(true);
+    // Back to the first file, then the file that used it (the "used by" link).
+    await click(byText(view.container, "ul.tree button", "bbbbbbbbbbbb"));
+    await flush();
+    expect(calls.some((c) => c.url === `/api/production/v1/artifacts/${ID_B}`)).toBe(true);
+    expect(calls.some((c) => c.url === `/api/production/v1/artifacts/${ID_B}/lineage`)).toBe(true);
   });
 
   it("shows the hub message when the detail cannot be read", async () => {

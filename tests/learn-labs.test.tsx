@@ -15,11 +15,38 @@ let reduced = true;
 
 const chapter = async (slug: string) => {
   view = await mount(<ChapterRuntime html={HTML[slug]} slug={slug} flows={CONTENT[slug].flows} quiz={CONTENT[slug].quiz} saved={{}} savedAt={null} />);
-  await flush();
+  // Ready when the key of the first lab on the page has been made (or has failed) and the first request is signed.
+  const ready = slug === "00-auth-architecture"
+    ? () => /^ES256|Web Crypto/.test($("jAlg")?.textContent ?? "")
+    : () => /MAC = /.test($("hBase")?.textContent ?? "") && !/^กำลัง/.test($("sKeys")?.textContent ?? "กำลัง");
+  await waitFor("", ready);
 };
 const $ = (id: string) => view.container.querySelector(`#${id}`) as HTMLElement;
 const verdict = (id: string) => $(id).textContent ?? "";
-const settle = () => flush(8);
+/** Waits for the result of an action that ends in Web Crypto: the page must change and be quiet for 30 ms,
+ * or `until` must hold. There is no fixed number of turns; it fails with a message after 8 seconds. */
+const waitFor = async (before: string, until?: () => boolean) => {
+  const deadline = Date.now() + 8000;
+  let last = "";
+  let since = 0;
+  for (;;) {
+    await flush(1);
+    const now = view.container.innerHTML;
+    if (until) {
+      if (until()) return;
+    } else if (now !== before) {
+      if (now !== last) { last = now; since = Date.now(); } else if (Date.now() - since >= 30) return;
+    }
+    if (Date.now() > deadline) throw new Error("the lab showed no result within 8 seconds");
+  }
+};
+/** Clicks, then waits for the visible result. `sync` is for answers that need no crypto and may look the same as before. */
+const press = async (node: Element | null, options: { until?: () => boolean; sync?: boolean } = {}) => {
+  const before = view.container.innerHTML;
+  await click(node);
+  if (options.sync) { await flush(1); return; }
+  await waitFor(before, options.until);
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -122,8 +149,8 @@ describe("FL-040 play a sequence diagram", () => {
 });
 
 describe("FL-042 JWT lab", () => {
-  const sign = async () => { await click($("jSign")); await settle(); };
-  const send = async (mode: string) => { await click(view.container.querySelector(`[data-jv="${mode}"]`)); await settle(); };
+  const sign = async (options: { sync?: boolean } = {}) => press($("jSign"), options);
+  const send = async (mode: string, options: { sync?: boolean } = {}) => press(view.container.querySelector(`[data-jv="${mode}"]`), options);
 
   it("makes a key, fills a payload with the made-up claims, and shows the algorithm", async () => {
     await chapter("00-auth-architecture");
@@ -203,7 +230,7 @@ describe("FL-042 JWT lab", () => {
     await chapter("00-auth-architecture");
     for (const bad of ["{oops", "[1,2]", "42", "null"]) {
       await type($("jPayload"), bad);
-      await sign();
+      await sign({ sync: true });
       expect($("jToken").textContent, bad).toBe("Payload ต้องเป็น JSON object");
     }
     await send("ok");
@@ -326,8 +353,8 @@ describe("FL-044 ReBAC lab", () => {
 });
 
 describe("FL-045 HMAC request signing lab", () => {
-  const scenario = async (sc: string) => { await click(view.container.querySelector(`[data-sc="${sc}"]`)); await settle(); };
-  const sign = async () => { await click($("hSign")); await settle(); };
+  const scenario = async (sc: string, options: { until?: () => boolean; sync?: boolean } = {}) => press(view.container.querySelector(`[data-sc="${sc}"]`), options);
+  const sign = async (options: { sync?: boolean } = {}) => press($("hSign"), options);
 
   it("signs a request when the lab opens, without putting the secret on the wire", async () => {
     await chapter("12-machine-identity");
@@ -359,7 +386,7 @@ describe("FL-045 HMAC request signing lab", () => {
 
   it("rejects the same request sent twice (replayed_request), even when 'replay' is the first thing pressed", async () => {
     await chapter("12-machine-identity");
-    await scenario("replay");
+    await scenario("replay", { until: () => verdict("hVerdict").includes("replayed_request") });
     expect(verdict("hVerdict")).toContain("ถูกปฏิเสธ (replay): nonce นี้เคยใช้แล้ว");
     expect(verdict("hVerdict")).toContain("replayed_request");
     await scenario("normal");
@@ -394,7 +421,7 @@ describe("FL-045 HMAC request signing lab", () => {
     await sign();
     expect(verdict("hVerdict")).toContain("ยังเซ็นไม่ได้");
     expect($("hBase").textContent).toContain("ใส่ Shared Secret ก่อน");
-    await scenario("normal");
+    await scenario("normal", { sync: true });
     expect(verdict("hVerdict")).not.toContain("ผ่าน (ส่งตามปกติ)");
   });
 
@@ -416,8 +443,8 @@ describe("FL-045 HMAC request signing lab", () => {
 });
 
 describe("FL-046 digital signature lab", () => {
-  const sign = async () => { await click($("sSign")); await settle(); };
-  const verify = async (mode: string) => { await click(view.container.querySelector(`[data-sv="${mode}"]`)); await settle(); };
+  const sign = async () => press($("sSign"));
+  const verify = async (mode: string, options: { sync?: boolean } = {}) => press(view.container.querySelector(`[data-sv="${mode}"]`), options);
 
   it("makes a key pair and names the algorithm", async () => {
     await chapter("12-machine-identity");

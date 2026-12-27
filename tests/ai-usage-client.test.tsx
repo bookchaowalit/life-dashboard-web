@@ -71,9 +71,13 @@ describe("FL-056 refresh AI quota", () => {
 
   it("does not fetch or move the clock while the page is hidden, and fetches at once when it shows again", async () => {
     view = await mount(<AiUsageClient />); await advance(0);
+    expect(text(view.container)).toContain("อีก 6 นาที");
     visibility = "hidden";
     await advance(180_000);
     expect(calls).toBe(1);
+    // Three minutes passed, but the countdown stood still: the clock does not run while hidden.
+    expect(text(view.container)).toContain("อีก 6 นาที");
+    expect(text(view.container)).not.toContain("ผ่านเวลารีเซ็ตแล้ว");
     visibility = "visible";
     await act(async () => { document.dispatchEvent(new Event("visibilitychange")); }); await advance(0);
     expect(calls).toBe(2);
