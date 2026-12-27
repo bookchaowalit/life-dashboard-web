@@ -71,7 +71,7 @@ export function Quiz({ sheet, lessonHref, endpoint = '/api/owner/learning/expert
             {q.choices.map((c, n) => (
               <label key={c.id} className={review?.answer === c.id ? 'is-answer' : undefined}>
                 <input type="radio" name={q.id} value={c.id} checked={answers[q.id] === c.id} onChange={() => setAnswers((a) => ({ ...a, [q.id]: c.id }))} />
-                <span>{`${SHOWN[n]}. ${c.text}`}</span>
+                <span>{`${SHOWN[n]}. ${c.text}`}{review?.answer === c.id && <strong>{' · คำตอบที่ถูก'}</strong>}</span>
               </label>
             ))}
             {result && <p className={wrong ? 'exp-mark is-wrong' : 'exp-mark'}>{wrong ? 'ผิด' : 'ถูก'}{review && <span>{` · ${review.explanation}`}</span>}</p>}

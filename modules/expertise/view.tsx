@@ -92,7 +92,7 @@ function LessonRow({ lesson, area, saved }: { lesson: LessonInfo; area?: string;
   );
 }
 
-function CertificateRow({ certificate: c }: { certificate: Certificate }) {
+function CertificateRow({ certificate: c, known }: { certificate: Certificate; known: boolean }) {
   const fee = examFee(c.cost);
   const rows: Array<[string, string]> = [
     ['สิทธิ์สอบ', c.why], ['ต้องมีก่อน', c.needs], ['คุณสมบัติ', c.qualifies], ['ค่าใช้จ่าย', c.cost], ['อายุใบ', c.validity],
@@ -103,7 +103,7 @@ function CertificateRow({ certificate: c }: { certificate: Certificate }) {
       <summary className="exp-certificate">
         <span className="exp-name"><strong>{c.name}</strong><small>{c.issuer}</small></span>
         <span className="exp-muted">{fee ? `ค่าสอบ ${fee}` : 'ดูค่าใช้จ่ายข้างใน'}</span>
-        <span className={c.held ? 'exp-held' : 'exp-muted'}>{c.held ? 'ได้แล้ว' : 'ยังไม่ได้'}</span>
+        <span className={c.held ? 'exp-held' : 'exp-muted'}>{c.held ? 'ได้แล้ว' : known ? 'ยังไม่ได้' : 'ตรวจไม่ได้'}</span>
       </summary>
       <dl className="exp-detail">
         {rows.filter(([, value]) => value && value !== '- / -').map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -112,14 +112,15 @@ function CertificateRow({ certificate: c }: { certificate: Certificate }) {
   );
 }
 
-function Certificates({ groups }: { groups: CertificateGroup[] }) {
+function Certificates({ groups, known }: { groups: CertificateGroup[]; known: boolean }) {
   return (
     <>
+      {!known && <p className="exp-error" role="alert">อ่านสถานะความสามารถไม่ได้ตอนนี้ จึงยังบอกไม่ได้ว่าใบไหนได้แล้ว</p>}
       <p className="exp-muted">ราคาและเงื่อนไขเปลี่ยนได้ เปิดหน้าทางการตรวจซ้ำก่อนจ่ายเงินทุกครั้ง</p>
       {groups.map((g, i) => (
         <details key={g.name} className="exp-group" open={i === 0}>
           <summary><h3>{g.name}</h3><span className="exp-muted">{`${g.certificates.length} ใบ`}</span></summary>
-          <div>{g.certificates.map((c) => <CertificateRow key={c.name} certificate={c} />)}</div>
+          <div>{g.certificates.map((c) => <CertificateRow key={c.name} certificate={c} known={known} />)}</div>
         </details>
       ))}
     </>
@@ -155,7 +156,7 @@ export function Expertise({ overview, practice }: { overview: Overview; practice
       </section>
       <section className="cells-section" id="certificates">
         <h2>ใบรับรอง</h2>
-        <Gate result={certificates}>{(groups) => <Certificates groups={groups} />}</Gate>
+        <Gate result={certificates}>{(groups) => <Certificates groups={groups} known={status.ok} />}</Gate>
       </section>
     </div>
   );

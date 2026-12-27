@@ -163,6 +163,9 @@ describe('writing progress', () => {
     expect(rows['challenge-assignments'][0]).toMatchObject({ status: 'completed' });
     await state({ course: 'kite-1-1', state: 'studying' });
     expect(rows['challenge-assignments'][0]).toMatchObject({ status: 'in_progress', completed_at: null });
+    expect(String(rows['challenge-assignments'][0].notes)).toContain(finish.link); // what the owner wrote stays
+    await state({ course: 'kite-1-1', state: 'none' });
+    expect(rows['challenge-assignments'][0]).toMatchObject({ status: 'assigned' });
   });
   it('a failed quiz sheet returns no answer from the key', async () => {
     const text = await (await quiz({ slug: 'kite-1-1', bank: parseUniversityQuiz('kite-1-1', '', BANK).bank, answers: { ...right, q1: 'B', q2: 'A' } })).text();

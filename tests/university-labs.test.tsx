@@ -22,6 +22,8 @@ describe('laboratory models', () => {
     expect(descend(0.1, 1, 1)[1].w).toBeCloseTo(2.6);
     expect(descend(0.1, 1, 1)[1].loss).toBeCloseTo(0.64);
     expect(descend(0.125, -2, 1)[1].w).toBeCloseTo(3);
+    expect(SLIDERS['gradient-descent'].run({ rate: 0.125, start: 1, steps: 1 }).say).toContain('ถึงคำตอบในก้าวเดียว');
+    expect(Number.isInteger(Math.round((0.125 - 0.005) / 0.005 * 1e6) / 1e6)).toBe(true); // the slider stops there
     expect(descend(0.24, 1, 30)[30].loss).toBeLessThan(16);
     expect(descend(0.26, 1, 30)[30].loss).toBeGreaterThan(16);
   });
@@ -56,6 +58,8 @@ describe('laboratory models', () => {
     expect(Math.max(...stock(crowd))).toBeLessThan(500);
     const [calm, late] = [stock(crowd), stock({ ...crowd, delay: 6 })];
     expect(Math.max(...late)).toBeGreaterThan(1.3 * Math.max(...calm));
+    const turns = (path: number[]) => path.slice(2).filter((x, i) => (x - path[i + 1]) * (path[i + 1] - path[i]) < 0).length;
+    expect([turns(calm), turns(late) >= 3]).toEqual([0, true]); // the exercise of the page can be done
   });
   it('books: the café month balances, and an unequal line is refused', () => {
     expect(ledger(CAFE)).toMatchObject({ assets: 128000, liabilities: 8000, equity: 100000, income: 40000, expense: 20000, profit: 20000, cash: 78000 });

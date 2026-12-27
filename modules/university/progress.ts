@@ -42,7 +42,7 @@ export function readState(body: Record<string, unknown>): { state: CourseState; 
 
 export async function saveCourseState(env: Env, course: Course, state: CourseState, link: string): Promise<void> {
   await new LearningClient(resolveCell('learning', env), PROGRESS)
-    .saveState({ slug: course.id, no: '', title: course.title, en: `ขั้น ${course.stage} ราว ${course.hours} ชม.` }, state, state === 'finished', link ? { link } : {});
+    .saveState({ slug: course.id, no: '', title: course.title, en: `ขั้น ${course.stage} ราว ${course.hours} ชม.` }, state, state === 'finished' ? 'completed' : state === 'studying' ? 'in_progress' : 'assigned', link ? { link } : {});
 }
 
 export async function savePractice(env: Env, quiz: Quiz, answers: Record<string, unknown>): Promise<boolean> {

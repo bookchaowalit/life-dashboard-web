@@ -59,13 +59,19 @@ export function savedFromNotes(notes: unknown, provider: string = PROVIDER): Sav
   } catch { return none; }
 }
 
-/** The state the owner gave a course, from an assignment's notes; null when the notes are not ours. */
-export function stateFromNotes(notes: unknown, provider: string): string | null {
-  if (typeof notes !== 'string' || !notes.startsWith('{')) return null;
+/** An assignment's notes as an object; empty when they are not ours. */
+function ownNotes(notes: unknown, provider: string): Record<string, unknown> {
+  if (typeof notes !== 'string' || !notes.startsWith('{')) return {};
   try {
-    const parsed = JSON.parse(notes) as { source?: string; state?: unknown };
-    return parsed?.source === provider && typeof parsed.state === 'string' ? parsed.state : null;
-  } catch { return null; }
+    const parsed = JSON.parse(notes) as Record<string, unknown>;
+    return parsed.source === provider ? parsed : {};
+  } catch { return {}; }
+}
+
+/** The state the owner gave a course, from an assignment's notes; null when there is none. */
+export function stateFromNotes(notes: unknown, provider: string): string | null {
+  const { state } = ownNotes(notes, provider);
+  return typeof state === 'string' ? state : null;
 }
 
 export const answersFromNotes = (notes: unknown): Answers => savedFromNotes(notes).answers;
@@ -152,20 +158,21 @@ export class LearningClient {
   }
 
   /** Records the state of one course as today's assignment. */
-  async saveState(chapter: CourseChapter, state: string, done: boolean, more: Record<string, string> = {}, now: Date = new Date()): Promise<void> {
-    await this.record(chapter, done ? 'completed' : 'in_progress', { state, ...more }, now);
+  async saveState(chapter: CourseChapter, state: string, status: 'assigned' | 'in_progress' | 'completed', more: Record<string, string> = {}, now: Date = new Date()): Promise<void> {
+    await this.record(chapter, status, { state, ...more }, now, undefined, true);
   }
 
-  /** One assignment per chapter per Bangkok day: today's is changed, a new day gets a new one. */
-  private async record(chapter: CourseChapter, status: string, notes: Record<string, unknown>, now: Date, percent?: number): Promise<void> {
+  /** One assignment per chapter per Bangkok day: today's is changed, a new day gets a new one. With `keep`, what the owner wrote earlier today stays. */
+  private async record(chapter: CourseChapter, status: string, notes: Record<string, unknown>, now: Date, percent?: number, keep = false): Promise<void> {
     const challenge = await this.ensureChallenge(chapter, await this.challenges());
     const today = bangkokDate(now);
     const rows = [...await this.cells.list('challenge-assignments', { challenge_id: Number(challenge.id) }, 'desc')].sort(newest);
     const todays = rows.find((row) => String(row.assignment_date ?? '').slice(0, 10) === today);
     const wasCompleted = todays?.status === 'completed';
+    const before = keep ? ownNotes(todays?.notes, this.course.provider) : {};
     const body = {
       status, ...(percent === undefined ? {} : { score_percent: percent }),
-      notes: JSON.stringify({ source: this.course.provider, ...notes, saved_at: now.toISOString() }),
+      notes: JSON.stringify({ ...before, source: this.course.provider, ...notes, saved_at: now.toISOString() }),
       // First completion keeps its time; going back to in progress clears it.
       ...(status === 'completed' ? (wasCompleted ? {} : { completed_at: now.toISOString() }) : { completed_at: null }),
     };

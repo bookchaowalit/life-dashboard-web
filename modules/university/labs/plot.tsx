@@ -11,7 +11,7 @@ const GREY = '#5a5f57';
 export const short = (n: number): string => {
   const size = Math.abs(n);
   if (size >= 1e6) return `${Number((n / 1e6).toFixed(1))} ล้าน`;
-  return n.toLocaleString('en-US', { maximumFractionDigits: size >= 100 ? 0 : size >= 10 ? 1 : 2 });
+  return n.toLocaleString('en-US', { maximumFractionDigits: size >= 100 ? 0 : size >= 10 ? 1 : size >= 1 ? 2 : 3 });
 };
 
 /** Short enough for the axis on a phone: 200k instead of 200,000. */

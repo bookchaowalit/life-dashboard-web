@@ -177,6 +177,7 @@ describe('expertise pages', () => {
     expect(html).toContain('ไม่พร้อมใช้งาน');
     expect(html).toContain('อ่านตารางน้ำ');
     expect(html).toContain('Example Tide Master');
+    expect(html).toContain('ตรวจไม่ได้</span>'); // not known is not the same as not held
   });
   it('renders a lesson as text, never as markup from the document, with the answers folded', () => {
     const html = renderToStaticMarkup(<LessonView lesson={parseLesson('tide-tables', lesson)} />);

@@ -91,7 +91,7 @@ export function descend(rate: number, start: number, steps: number): Array<{ w: 
 }
 
 const descent: SliderLab = {
-  controls: [control('rate', 'อัตราเรียนรู้', 0.01, 0.3, 0.01, 0.1), control('start', 'น้ำหนักเริ่มต้น w', -2, 8, 0.5, 1), control('steps', 'จำนวนก้าว', 1, 30, 1, 12, 'ก้าว')],
+  controls: [control('rate', 'อัตราเรียนรู้', 0.005, 0.3, 0.005, 0.1), control('start', 'น้ำหนักเริ่มต้น w', -2, 8, 0.5, 1), control('steps', 'จำนวนก้าว', 1, 30, 1, 12, 'ก้าว')],
   run: ({ rate, start, steps }) => {
     const path = descend(rate, start, steps);
     const last = path[path.length - 1];
