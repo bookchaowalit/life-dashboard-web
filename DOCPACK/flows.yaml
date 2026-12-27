@@ -65,7 +65,7 @@ modules:
     - lib/auth-routes.ts::login
     - lib/auth.ts::startLogin
     tests:
-    - tests/auth.test.ts::sets protected transaction/session cookies, logs out
+    - tests/auth.test.ts::sets protected transaction/session cookies, logs out, and never returns provider tokens
     - tests/auth.test.ts::reports safe configuration-only health and a friendly missing-config login redirect
     status: ใช้งานในโค้ด
   - id: FL-003
@@ -101,7 +101,7 @@ modules:
     - lib/auth.ts::createOwnerSession
     tests:
     - tests/auth.test.ts::performs actual OIDC code exchange with S256 PKCE, state and nonce
-    - tests/auth.test.ts::rejects invalid OIDC
+    - tests/auth.test.ts::rejects invalid OIDC %s
     - tests/auth.test.ts::limits session expiry to an hour and rejects expired IdP claims
     status: ใช้งานในโค้ด
   - id: FL-004
@@ -130,7 +130,7 @@ modules:
     tests:
     - tests/auth.test.ts::rejects missing, altered, expired and removed-owner sessions
     - tests/auth.test.ts::rejects an encrypted session for another tenant
-    - tests/owner-page-guard.test.ts::is guarded
+    - tests/owner-page-guard.test.ts::app/%s is guarded
     status: ใช้งานในโค้ด
   - id: FL-005
     name: ถามสถานะ session
@@ -154,7 +154,17 @@ modules:
     - GET /api/auth/session
     code:
     - lib/auth-routes.ts::session
-    tests: []
+    tests:
+    - tests/session-status.test.ts::answers 200 authenticated:true for a valid session cookie, never cached
+    - tests/session-status.test.ts::answers 401 authenticated:false when there is no cookie
+    - tests/session-status.test.ts::answers 401 for a changed, empty or unrelated cookie value
+    - tests/session-status.test.ts::answers 401 once the session has expired
+    - tests/session-status.test.ts::answers 401 when the owner was removed from the allowed list after the session was made
+    - tests/session-status.test.ts::answers 401 while sign-in is not set up, even with a cookie from before
+    - tests/session-status.test.ts::refuses a host that is not allowed with 403 and gives no answer about the session
+    - tests/session-status.test.ts::does not trust a forwarded host
+    - tests/session-status.test.ts::only exposes a read (GET) and runs on the Node runtime
+    - tests/session-status.test.ts::never echoes the cookie or any owner id back
     status: ใช้งานในโค้ด
   - id: FL-006
     name: ออกจากระบบ
@@ -180,7 +190,7 @@ modules:
     - lib/auth-routes.ts::logout
     - components/shell-nav.tsx::ShellNav
     tests:
-    - tests/auth.test.ts::rejects CSRF logout
+    - tests/auth.test.ts::rejects CSRF logout and prevents forged forwarded hosts and callback redirects
     - tests/shell-nav.test.tsx::shows the logout button except on /login
     status: ใช้งานในโค้ด
 - id: M02
@@ -227,10 +237,10 @@ modules:
     - lib/backends.ts::resolveOrigin
     - lib/auth.ts::serviceAuthorization
     tests:
-    - tests/auth.test.ts::signs scoped RS256 tokens for
+    - tests/auth.test.ts::signs scoped RS256 tokens for %s
     - tests/auth.test.ts::replaces caller credentials with per-owner service authorization
-    - tests/auth.test.ts::sanitizes backend failures
-    - tests/auth.test.ts::until service authorization is implemented
+    - tests/auth.test.ts::sanitizes backend failures without returning server credentials or exception details
+    - tests/auth.test.ts::fails closed for %s until service authorization is implemented
     - tests/api-proxy-route.test.ts::denies anonymous HTTPS reads and ignores a forged forwarded host
     - tests/api-proxy-route.test.ts::proxies a loopback read
     - tests/api-proxy-route.test.ts::refuses a DNS-rebinding Host
@@ -332,7 +342,7 @@ modules:
     - lib/nav-groups.ts::groupedModules
     - lib/modules.ts::MODULES
     tests:
-    - tests/modules-visibility.test.ts::hides the modules whose backend is not deployed
+    - tests/modules-visibility.test.ts::hides the modules whose backend is not deployed but keeps them registered
     - tests/shell-nav.test.tsx::keeps hidden modules out of the menu and quick links point at visible modules
     status: ใช้งานในโค้ด
   - id: FL-011
@@ -419,8 +429,8 @@ modules:
     - lib/cells/loaders.ts::loadTasks
     tests:
     - tests/cells-views.test.tsx::groups tasks into overdue, today, in progress and recently done
-    - tests/cells-views.test.tsx::every loader returns a not_configured result when env is empty
-    - tests/cells-views.test.tsx::a failing cell renders the unavailable state
+    - tests/cells-views.test.tsx::every loader returns a not_configured result when env is empty, and the page text says ไม่พร้อมใช้งาน
+    - tests/cells-views.test.tsx::a failing cell renders the unavailable state and leaks neither the token nor the upstream body
     status: ใช้งานในโค้ด
   - id: FL-014
     name: เปิดลิงก์เก่า /today
@@ -440,7 +450,10 @@ modules:
     - app/today/page.tsx
     api: []
     code: []
-    tests: []
+    tests:
+    - tests/session-status.test.ts::redirects to /tasks and reads no data itself
+    - tests/session-status.test.ts::lands on a page that exists and checks the session itself (the target keeps the guard)
+    - 'tests/session-status.test.ts::has no guard of its own on purpose: it imports nothing but redirect'
     status: ใช้งานในโค้ด
   - id: FL-015
     name: เริ่มทำงาน
@@ -486,9 +499,9 @@ modules:
     - lib/cells/action-route.ts::ownerAction
     - lib/cells/tasks.ts::TasksClient
     tests:
-    - tests/cells-actions.test.ts::refuses cross-origin, wrong content type and unauthenticated requests
+    - tests/cells-actions.test.ts::%s refuses cross-origin, wrong content type and unauthenticated requests without calling a cell
     - tests/cells-actions.test.ts::rejects malformed JSON and invalid fields with 400 before any cell call
-    - tests/cells-actions.test.ts::when the cell is not configured, 502 on cell errors, without leaking bodies
+    - tests/cells-actions.test.ts::answers 503 ไม่พร้อมใช้งาน when the cell is not configured, 502 on cell errors, without leaking bodies
     status: ใช้งานในโค้ด
   - id: FL-016
     name: ปิดงานว่าเสร็จ
@@ -534,9 +547,9 @@ modules:
     - lib/cells/action-route.ts::ownerAction
     - lib/cells/tasks.ts::TasksClient
     tests:
-    - tests/cells-actions.test.ts::refuses cross-origin, wrong content type and unauthenticated requests
+    - tests/cells-actions.test.ts::%s refuses cross-origin, wrong content type and unauthenticated requests without calling a cell
     - tests/cells-actions.test.ts::rejects malformed JSON and invalid fields with 400 before any cell call
-    - tests/cells-actions.test.ts::when the cell is not configured, 502 on cell errors, without leaking bodies
+    - tests/cells-actions.test.ts::answers 503 ไม่พร้อมใช้งาน when the cell is not configured, 502 on cell errors, without leaking bodies
     - tests/cells-actions.test.ts::marks a task done through the Tasks API with the shared token
     status: ใช้งานในโค้ด
 - id: M05
@@ -618,9 +631,9 @@ modules:
     - lib/cells/action-route.ts::ownerAction
     - lib/cells/habits.ts::HabitsClient
     tests:
-    - tests/cells-actions.test.ts::refuses cross-origin, wrong content type and unauthenticated requests
+    - tests/cells-actions.test.ts::%s refuses cross-origin, wrong content type and unauthenticated requests without calling a cell
     - tests/cells-actions.test.ts::rejects malformed JSON and invalid fields with 400 before any cell call
-    - tests/cells-actions.test.ts::when the cell is not configured, 502 on cell errors, without leaking bodies
+    - tests/cells-actions.test.ts::answers 503 ไม่พร้อมใช้งาน when the cell is not configured, 502 on cell errors, without leaking bodies
     - tests/cells-actions.test.ts::logs today for a habit; the server picks the date even if the client sends one
     status: ใช้งานในโค้ด
   - id: FL-019
@@ -665,9 +678,9 @@ modules:
     - lib/cells/action-route.ts::ownerAction
     - lib/cells/habits.ts::HabitsClient
     tests:
-    - tests/cells-actions.test.ts::refuses cross-origin, wrong content type and unauthenticated requests
+    - tests/cells-actions.test.ts::%s refuses cross-origin, wrong content type and unauthenticated requests without calling a cell
     - tests/cells-actions.test.ts::rejects malformed JSON and invalid fields with 400 before any cell call
-    - tests/cells-actions.test.ts::when the cell is not configured, 502 on cell errors, without leaking bodies
+    - tests/cells-actions.test.ts::answers 503 ไม่พร้อมใช้งาน when the cell is not configured, 502 on cell errors, without leaking bodies
     status: ใช้งานในโค้ด
 - id: M06
   name: เป้าหมายและการตัดสินใจ
@@ -771,6 +784,102 @@ modules:
     tests:
     - tests/cells-views.test.tsx::lists open decisions, hides sensitive text, and shows a detail with history
     status: ใช้งานในโค้ด
+  - id: FL-100
+    name: ดูภาพรวมชีวิต
+    actor: เจ้าของ
+    trigger: เปิดหน้า /life
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านเป้าหมาย งาน นิสัย รอบการปฏิบัติงาน และเวลา จาก cell ของแต่ละเรื่องแยกกัน
+    - ตัดเป้าหมายที่สคริปต์สร้างจากบทบาทออก แล้วจัดเป้าหมายที่เจ้าของเลือกเองตามหมวดชีวิต 7 หมวด
+    - ให้แต่ละเป้าหมายแสดงขั้นถัดไป ความคืบหน้าจากขั้นที่เสร็จ และหลักฐาน
+    - เสนอเป้าหมายที่ควรเลือกเน้นไม่เกิน 3 ข้อ (ข้อเสนอ ไม่ใช่คำสั่ง)
+    result: เห็นเป้าหมายตามหมวด ขั้นถัดไป หลักฐานว่าขยับจริงไหม ภาระงาน นิสัย และสมดุลเวลา
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - cell ใด cell หนึ่งอ่านไม่ได้ → แสดง ไม่พร้อมใช้งาน เฉพาะส่วนนั้น ส่วนอื่นยังแสดง
+    - ยังไม่มีขั้นงาน → แสดง ยังไม่มีขั้นงาน จึงวัดความคืบหน้าไม่ได้ (ไม่แสดง 0%)
+    - อ่านงานที่ผูกกับเป้าหมายไม่ได้ → ไม่อ้างว่าไม่มีขั้นถัดไป
+    details:
+    - เลยกำหนด ใกล้ครบกำหนด (14 วัน) นิ่งเกิน 14 วัน และไม่มีขั้นถัดไป เป็นป้ายบอกสถานะ
+    - เรื่องสุขภาพ ความสัมพันธ์ และเงินส่วนตัว แสดงแต่ข้อเท็จจริง ระบบไม่เสนอให้เน้น
+    - งานของ AI นับแยกจากงานของเจ้าของ
+    - อ่านอย่างเดียว ไม่มีปุ่มเปลี่ยนข้อมูล
+    rules:
+    - BR-02
+    - BR-04
+    data:
+    - Goals API (อ่าน)
+    - Tasks API (อ่าน)
+    - Habits API (อ่าน)
+    - Operating cycles API (อ่าน)
+    - Time API (อ่าน)
+    screens:
+    - app/life/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/cells/life-overview.ts::loadLifeOverview
+    - lib/cells/life-overview.ts::assessGoals
+    - modules/life/view.tsx::Goals
+    tests:
+    - tests/life-overview.test.tsx::keeps the goals the owner chose and counts the generated ones apart
+    - tests/life-overview.test.tsx::tells overdue, standing still and no next step from not started and someday
+    - tests/life-overview.test.tsx::never suggests health, relationships or personal money
+    - tests/life-overview.test.tsx::claims nothing about steps when the linked tasks cannot be read
+    - tests/life-overview.test.tsx::shows the seven areas, the evidence and the time balance
+    - tests/life-overview.test.tsx::says there is no data instead of showing 0%
+    - tests/life-overview.test.tsx::one unreadable cell leaves the rest and leaks nothing
+    status: ใช้งานในโค้ด
+  - id: FL-102
+    name: ตอบคำถามที่ AI ส่งมาให้เจ้าของเลือก
+    actor: เจ้าของ
+    trigger: เลือกทางเลือกแล้วกดส่งคำตอบในหน้า /decisions/{id}
+    steps:
+    - ตรวจ Host, Origin และ Content-Type ของคำขอ
+    - ตรวจ session ของเจ้าของ
+    - อ่าน body (ไม่เกิน 2048 ตัวอักษร) แล้วตรวจ id, version, choice และ note
+    - อ่านคำถามจาก Decisions API แล้วตรวจว่ายังรอคำตอบ และ version ตรงกับที่เจ้าของเห็น
+    - บันทึกคำตอบเป็นอนุมัติ (action_status queued) หรือ ปฏิเสธเมื่อเลือก none พร้อมเหตุการณ์ actor owner-web
+    result: คำตอบถูกบันทึก หน้ากลับไปรายการคำถามที่เหลือ
+    exceptions:
+    - Host ไม่ตรงหรือ Origin ไม่ใช่เว็บนี้ → 403
+    - Content-Type ไม่ใช่ application/json → 415
+    - ไม่มี session → 401
+    - body ใหญ่เกิน 2048 → 413
+    - body อ่านไม่ได้ หรือ id version choice note ผิด → 400 (เลือก none ต้องมีเหตุผล, note ไม่เกิน 500, choice เป็น a-e หรือ none)
+    - ไม่พบคำถาม หรือเป็นคำถามอ่อนไหว → 404
+    - คำถามเปลี่ยนไปแล้ว (version ไม่ตรง), ตอบไปแล้ว หรือถูกถอนแล้ว → 409 และไม่เขียนอะไร
+    - ตัวเลือกที่ส่งมาไม่มีในคำถาม → 400
+    - cell ยังไม่ตั้งค่า (not_configured) → แสดง ไม่พร้อมใช้งาน พร้อมเหตุผล
+    - cell ตอบผิดพลาด → 502 โดยไม่ส่งรายละเอียดของ upstream ออกมา
+    details:
+    - choice เป็น a-e หรือ none (ไม่มีข้อไหนตรงใจ)
+    - ผลของทางเลือกแสดงด้วยคำคงที่ (งานจะเดินต่อ รอไว้ก่อน ยกเลิก) ไม่ขึ้นกับข้อความของตัวเลือก
+    - เขียนเฉพาะ status, approval_status, action_status, decided_at และเหตุการณ์ ด้วย expected_version
+    - ส่งซ้ำเรื่องที่ตอบแล้วไม่เขียนซ้ำ
+    rules:
+    - BR-02
+    - BR-05
+    data:
+    - Decisions API (อ่านและเขียน)
+    screens:
+    - app/decisions/[id]/page.tsx
+    api:
+    - POST /api/owner/decisions/answer
+    code:
+    - app/api/owner/decisions/answer/route.ts::POST
+    - lib/owner-questions.ts::readAnswer
+    - lib/cells/owner-answers.ts::sendAnswer
+    - lib/cells/action-route.ts::ownerAction
+    - modules/decisions/chooser.tsx::Chooser
+    tests:
+    - tests/owner-questions.test.tsx::records the choice as an approval of the version the owner saw, with nothing else changed
+    - tests/owner-questions.test.tsx::sends "none of these" back as a rejection, only with a reason
+    - tests/owner-questions.test.tsx::refuses %s without writing
+    - tests/owner-questions.test.tsx::refuses other sites and visitors without a session, and says when the token may not answer
+    - tests/owner-questions.test.tsx::checks every field of the request
+    status: ใช้งานในโค้ด
 - id: M07
   name: โปรเจกต์ การปฏิบัติงาน และบทบาท
   purpose: ดูภาพงานระดับโปรเจกต์ รอบทำงาน และทักษะ
@@ -871,6 +980,50 @@ modules:
     tests:
     - tests/work-pages.test.tsx::lists roles, skills being learned, hours and recent progress
     status: ใช้งานในโค้ด
+  - id: FL-101
+    name: ดูผลงานตามเทคโนโลยี
+    actor: เจ้าของ
+    trigger: เปิดหน้า /technology
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านเอกสาร technology-portfolio จากคลังเอกสารส่วนตัวฝั่ง server ด้วยสิทธิ์อ่านอย่างเดียว
+    - ตรวจรูปแบบของเอกสารก่อนใช้
+    - แสดงสาขา สาขาย่อย ผลงาน ช่องว่าง และสิ่งที่ตรวจไม่ได้
+    result: เห็นว่าสาขาไหนมีผลงานพิสูจน์แล้ว สาขาไหนยังขาด และแต่ละงานพร้อมแค่ไหน
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - ยังไม่ตั้งค่า backend, ติดต่อไม่ได้, ไม่ได้รับอนุญาต หรือเอกสารผิดรูปแบบ → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    - ผลงานมีบางส่วนที่ตรวจแยกไม่ได้ → แสดงเป็น ตรวจแยกไม่ได้ ไม่ใช่ ยังไม่มี
+    details:
+    - สาขานับว่าพิสูจน์แล้วตั้งแต่ระดับ 3 (โปรเจกต์ที่ใช้ได้พร้อมการทดสอบ) และเปิดใช้จริงตั้งแต่ระดับ 5
+    - อ่านเอกสารเดียวที่กำหนดไว้ตายตัว (knowledge-base, registries/technology-portfolio.json)
+    - อ่านตอนมีคำขอ เพราะ repository นี้เป็นสาธารณะแต่ทะเบียนมีชื่องานส่วนตัว token ไม่ส่งถึง browser
+    - local demo อ่านได้เฉพาะ backend แบบ loopback
+    rules:
+    - BR-02
+    - BR-04
+    data:
+    - Knowledge API (อ่าน)
+    screens:
+    - app/technology/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/technology.ts::loadTechnology
+    - lib/technology.ts::parseTechnology
+    - lib/technology.ts::totals
+    - lib/technology.ts::backlog
+    - modules/technology/view.tsx::Technology
+    tests:
+    - tests/technology.test.tsx::counts a field or subdomain only from a working project up
+    - tests/technology.test.tsx::puts the gaps that could earn first, then building before studying
+    - tests/technology.test.tsx::refuses a document of another shape
+    - tests/technology.test.tsx::shows coverage, gaps, works and what could not be read
+    - tests/technology.test.tsx::keeps "not there" apart from "could not be checked"
+    - tests/technology.test.tsx::asks for one fixed document with a read-only grant
+    - tests/technology.test.tsx::lets the local demo read a loopback backend only
+    - tests/technology.test.tsx::is not available without a configured backend or a network
+    status: ใช้งานในโค้ด
 - id: M08
   name: รายได้ ลูกค้า และการเงิน
   purpose: ดูเงินเข้า ดีลลูกค้า ฐานะการเงิน และเงินที่เป็นของเจ้าของ
@@ -906,7 +1059,7 @@ modules:
     - lib/page-auth.ts::requirePageOwner
     - lib/cells/loaders.ts::loadRevenue
     tests:
-    - tests/cells-views.test.tsx::shows revenue totals per currency without mixing them
+    - tests/cells-views.test.tsx::shows revenue totals per currency without mixing them, recent entries and open invoices
     status: ใช้งานในโค้ด
   - id: FL-027
     name: ดูภาพรวม CRM
@@ -1324,7 +1477,17 @@ modules:
     api: []
     code:
     - modules/learn/explorer.tsx::Explorer
-    tests: []
+    tests:
+    - tests/learn-explorer.test.tsx::lists every chapter and says how many are readable before any filter
+    - tests/learn-explorer.test.tsx::has one chip per cert (7) plus 'all', with 'all' pressed first
+    - tests/learn-explorer.test.tsx::narrows the list by the words typed, ignoring case and spaces around them, and counts the matches
+    - tests/learn-explorer.test.tsx::finds a chapter by its number and by a cert name
+    - tests/learn-explorer.test.tsx::filters by cert when a chip is pressed, and the chip shows as pressed
+    - tests/learn-explorer.test.tsx::filters by cert from the cert section and brings the list into view
+    - tests/learn-explorer.test.tsx::'readable only' keeps just the open chapters
+    - tests/learn-explorer.test.tsx::combines the search, the cert and 'readable only' (all must match)
+    - tests/learn-explorer.test.tsx::says nothing matches, and 'clear filters' brings everything back and resets all three controls
+    - tests/learn-explorer.test.tsx::hides a track with no match, and each shown track counts its readable chapters out of all of its chapters
     status: ใช้งานในโค้ด
   - id: FL-039
     name: เปิดบทเรียน
@@ -1353,7 +1516,7 @@ modules:
     - modules/learn/load.ts::loadChapterAnswers
     - modules/learn/catalog.ts::neighbors
     tests:
-    - tests/learn.test.ts::gives every open chapter content and markup
+    - tests/learn.test.ts::gives every open chapter content and markup, and nothing else
     status: ใช้งานในโค้ด
   - id: FL-040
     name: เล่นภาพลำดับขั้นตอน
@@ -1375,7 +1538,13 @@ modules:
     api: []
     code:
     - modules/learn/chapter-runtime.tsx::ChapterRuntime
-    tests: []
+    tests:
+    - tests/learn-labs.test.tsx::starts at step 1 with 'previous' off and the step shown
+    - tests/learn-labs.test.tsx::moves with next and previous, marks the steps passed, and turns the buttons off at both ends
+    - tests/learn-labs.test.tsx::jumps to a step when its row is clicked or Enter or Space is pressed on it
+    - tests/learn-labs.test.tsx::plays by itself every 2600 ms, shows 'stop' while playing, and stops at the last step
+    - tests/learn-labs.test.tsx::pauses when 'stop' is pressed or the owner steps by hand, and plays again from the start after the end
+    - tests/learn-labs.test.tsx::stops the clock when the chapter is closed
     status: ใช้งานในโค้ด
   - id: FL-041
     name: แล็บ TOTP
@@ -1422,7 +1591,16 @@ modules:
     api: []
     code:
     - modules/learn/chapter-runtime.tsx::ChapterRuntime
-    tests: []
+    tests:
+    - tests/learn-labs.test.tsx::makes a key, fills a payload with the made-up claims, and shows the algorithm
+    - tests/learn-labs.test.tsx::asks for a signature first when a send button is pressed with no token
+    - tests/learn-labs.test.tsx::signs the payload into three parts and shows the header and the readable payload
+    - tests/learn-labs.test.tsx::accepts the token as sent
+    - tests/learn-labs.test.tsx::rejects the %s attack with 401 invalid_token (%s)
+    - tests/learn-labs.test.tsx::answers 403 when the edited payload lacks the invoice:read scope, and 401 when sub or tenant is missing
+    - tests/learn-labs.test.tsx::refuses a token that is not valid yet (nbf in the future)
+    - tests/learn-labs.test.tsx::does not sign a payload that is not a JSON object
+    - 'tests/learn-labs.test.tsx::makes no network call: it all runs in the browser'
     status: ใช้งานในโค้ด
   - id: FL-043
     name: แล็บ ABAC
@@ -1445,7 +1623,12 @@ modules:
     api: []
     code:
     - modules/learn/chapter-runtime.tsx::ChapterRuntime
-    tests: []
+    tests:
+    - tests/learn-labs.test.tsx::allows a Manager in the same tenant, under the limit, on a PO someone else made
+    - tests/learn-labs.test.tsx::denies a Staff user
+    - tests/learn-labs.test.tsx::allows exactly 100,000 and denies anything above it, showing the amount
+    - tests/learn-labs.test.tsx::denies across tenants and for the user's own PO (separation of duties)
+    - tests/learn-labs.test.tsx::lists every broken rule at once, marks each rule pass or fail, and recovers when fixed
     status: ใช้งานในโค้ด
   - id: FL-044
     name: แล็บ ReBAC
@@ -1468,7 +1651,12 @@ modules:
     api: []
     code:
     - modules/learn/chapter-runtime.tsx::ChapterRuntime
-    tests: []
+    tests:
+    - tests/learn-labs.test.tsx::lists the six relationship tuples, all on, and answers the first question
+    - tests/learn-labs.test.tsx::follows the parent to the project and counts an owner as a viewer
+    - tests/learn-labs.test.tsx::denies a user with no path to the object
+    - tests/learn-labs.test.tsx::allows through a direct viewer tuple, and through a viewer of the parent project
+    - tests/learn-labs.test.tsx::removes access when the relationship that gave it is switched off, and gives it back when it is switched on
     status: ใช้งานในโค้ด
   - id: FL-045
     name: แล็บ HMAC request signing
@@ -1492,7 +1680,16 @@ modules:
     api: []
     code:
     - modules/learn/chapter-runtime.tsx::ChapterRuntime
-    tests: []
+    tests:
+    - tests/learn-labs.test.tsx::signs a request when the lab opens, without putting the secret on the wire
+    - tests/learn-labs.test.tsx::accepts the request as sent
+    - tests/learn-labs.test.tsx::rejects a request whose amount was changed on the way (invalid_signature)
+    - tests/learn-labs.test.tsx::rejects the same request sent twice (replayed_request), even when 'replay' is the first thing pressed
+    - tests/learn-labs.test.tsx::rejects a request that arrives 10 minutes late (request_expired) and skips the later checks
+    - tests/learn-labs.test.tsx::a new request gets a new nonce, so it passes again after a replay was refused
+    - tests/learn-labs.test.tsx::rejects a request signed with a different secret, and refuses to sign with an empty secret
+    - tests/learn-labs.test.tsx::tampering with a body that is not JSON still fails the signature
+    - tests/learn-labs.test.tsx::makes no network call
     status: ใช้งานในโค้ด
   - id: FL-046
     name: แล็บลายเซ็นดิจิทัล
@@ -1515,7 +1712,15 @@ modules:
     api: []
     code:
     - modules/learn/chapter-runtime.tsx::ChapterRuntime
-    tests: []
+    tests:
+    - tests/learn-labs.test.tsx::makes a key pair and names the algorithm
+    - tests/learn-labs.test.tsx::asks to sign first when a check is pressed before signing
+    - tests/learn-labs.test.tsx::signs the message (a 64-byte signature) and accepts it unchanged
+    - tests/learn-labs.test.tsx::rejects a message changed after signing
+    - tests/learn-labs.test.tsx::rejects an attacker who signs with their own key
+    - tests/learn-labs.test.tsx::checks the message that was signed, not the one in the box, and signs again after an edit
+    - tests/learn-labs.test.tsx::falls back to ECDSA P-256 when the browser has no Ed25519
+    - tests/learn-labs.test.tsx::says Web Crypto cannot be used when no key can be made at all
     status: ใช้งานในโค้ด
   - id: FL-047
     name: ตอบแบบทดสอบและบันทึกคะแนน
@@ -1557,8 +1762,8 @@ modules:
     - lib/cells/learning.ts::cleanAnswers
     tests:
     - tests/learn.test.ts::keeps only real answers and scores against the key
-    - tests/learn.test.ts::creates the chapter challenge and today
-    - tests/learn.test.ts::updates today
+    - tests/learn.test.ts::creates the chapter challenge and today\'s assignment the first time
+    - tests/learn.test.ts::updates today\'s assignment instead of adding another, and keeps other days
     - tests/learn.test.ts::converges on the lowest challenge id and keeps the first completion time
     status: ใช้งานในโค้ด
   - id: FL-048
@@ -1664,7 +1869,13 @@ modules:
     - GET /api/knowledge/v1/knowledge/document
     code:
     - modules/knowledge/api.ts::getDetail
-    tests: []
+    tests:
+    - tests/knowledge-client.test.tsx::opens the chosen document by its path and shows the parent, related and child documents
+    - tests/knowledge-client.test.tsx::encodes special characters of the path in the request
+    - tests/knowledge-client.test.tsx::scrolls to the detail on a narrow screen only
+    - tests/knowledge-client.test.tsx::asks for access again when the document call answers 401, and shows the error when it cannot open
+    - tests/knowledge-client.test.tsx::sends what the owner types in the access form as a Bearer header
+    - 'tests/client-proxy-contract.test.ts::knowledge: list and open a document are GET and allowed'
     status: ใช้งานในโค้ด
   - id: FL-051
     name: คัดลอก path เอกสาร
@@ -1686,7 +1897,11 @@ modules:
     api: []
     code:
     - modules/knowledge/client.tsx::KnowledgeClient
-    tests: []
+    tests:
+    - tests/knowledge-client.test.tsx::copies the open document path to the clipboard and says it is copied
+    - tests/knowledge-client.test.tsx::tells the owner to copy by hand when the clipboard refuses
+    - tests/knowledge-client.test.tsx::tells the owner to copy by hand when the browser has no clipboard at all
+    - tests/knowledge-client.test.tsx::clears the copied message when another document opens
     status: ใช้งานในโค้ด
 - id: M13
   name: บัญชี การเชื่อมต่อ และบริการ SaaS
@@ -1852,7 +2067,18 @@ modules:
     code:
     - modules/ai-usage/client.tsx::AiUsageClient
     - modules/ai-usage/api.ts::getOverview
-    tests: []
+    tests:
+    - tests/ai-usage-client.test.tsx::reads the quota when the page opens and shows the cards and the reset countdown
+    - tests/ai-usage-client.test.tsx::fetches again every 60 seconds while the page is visible
+    - tests/ai-usage-client.test.tsx::does not fetch or move the clock while the page is hidden, and fetches at once when it shows again
+    - tests/ai-usage-client.test.tsx::moves the countdown clock every 15 seconds without fetching
+    - tests/ai-usage-client.test.tsx::fetches when the refresh button is pressed and shows that it is updating
+    - tests/ai-usage-client.test.tsx::keeps the last numbers and shows a retry button when the refresh fails
+    - tests/ai-usage-client.test.tsx::sends the owner to login when the session has ended (401)
+    - tests/ai-usage-client.test.tsx::refuses an incomplete answer instead of showing it as free quota
+    - tests/ai-usage-client.test.tsx::gives up after 12 seconds and says the read took too long
+    - tests/ai-usage-client.test.tsx::stops fetching after the page is closed
+    - 'tests/client-proxy-contract.test.ts::ai-usage: the quota read is a GET and allowed'
     status: ใช้งานในโค้ด
   - id: FL-057
     name: เปิดและรับการเตือนโควตาบน browser
@@ -1919,7 +2145,16 @@ modules:
     - modules/cloud/client.tsx::CloudClient
     - modules/cloud/api.ts::getUsage
     - modules/cloud/api.ts::getActionPolicy
-    tests: []
+    tests:
+    - tests/cloud-client.test.tsx::reads usage with live=false and the action policy when the page opens, then shows inventory and totals
+    - tests/cloud-client.test.tsx::marks a partial provider so its count is not read as a total
+    - tests/cloud-client.test.tsx::makes no write call from the browser
+    - tests/cloud-client.test.tsx::links to the old dashboard at the configured origin, and falls back to localhost:3000
+    - tests/cloud-client.test.tsx::shows an empty message when no provider is known
+    - tests/cloud-client.test.tsx::shows the service code and a retry button when hosted answers 503 service_auth_unavailable, and the retry reads again
+    - tests/cloud-client.test.tsx::falls back to a generic message when the answer has no error body
+    - tests/cloud-client.test.tsx::says the API cannot be read when the network fails
+    - 'tests/client-proxy-contract.test.ts::cloud: usage (live and not), inventory and the action policy are GETs and allowed'
     status: รอเงื่อนไข
   - id: FL-059
     name: อ่านคลาวด์แบบสด
@@ -1949,7 +2184,13 @@ modules:
     - modules/cloud/client.tsx::CloudClient
     - modules/cloud/api.ts::getUsage
     - modules/cloud/api.ts::getActionPolicy
-    tests: []
+    tests:
+    - tests/cloud-client.test.tsx::ticking live read alone does not reload; refresh then reads with live=true
+    - tests/cloud-client.test.tsx::unticking and refreshing goes back to live=false
+    - tests/cloud-client.test.tsx::sends the typed token as a Bearer header on both calls, trimmed, and none when empty
+    - tests/cloud-client.test.tsx::keeps the refresh button disabled while reading
+    - tests/cloud-client.test.tsx::shows the failure of a live read with its code and message
+    - 'tests/client-proxy-contract.test.ts::cloud: the browser cannot write, and the proxy would refuse it if it tried'
     status: รอเงื่อนไข
 - id: M16
   name: ศูนย์งานผลิต (production)
@@ -1979,7 +2220,13 @@ modules:
     - GET /api/production/v1/registry
     code:
     - modules/production/client.tsx::ConsoleClient
-    tests: []
+    tests:
+    - tests/production-console.test.tsx::checks the hub, reads the registry and shows the four tabs
+    - tests/production-console.test.tsx::shows only the panel of the selected tab, and arrow keys move the focus between tabs
+    - tests/production-console.test.tsx::says the hub is unreachable and how to start it when the health call fails
+    - tests/production-console.test.tsx::shows the hub message in the library when hosted has no service token (503 service_auth_unavailable)
+    - tests/production-console.test.tsx::reads the library with the filters the owner picks, and shows an empty hint
+    - 'tests/client-proxy-contract.test.ts::production: every call of the console is allowed with its method'
     status: รอเงื่อนไข
   - id: FL-061
     name: ค้นคลังผลงาน
@@ -2034,7 +2281,12 @@ modules:
     - GET /api/production/v1/artifacts/{sha}/content
     code:
     - modules/production/client.tsx::ConsoleClient
-    tests: []
+    tests:
+    - tests/production-console.test.tsx::reads the record and its lineage by sha and shows facts, the origin tree and what used it
+    - tests/production-console.test.tsx::offers a preview of an image and a download of the content
+    - tests/production-console.test.tsx::gives a download but no picture for a PDF
+    - tests/production-console.test.tsx::opens an origin file and a user of the file in turn
+    - tests/production-console.test.tsx::shows the hub message when the detail cannot be read
     status: รอเงื่อนไข
   - id: FL-063
     name: ส่งผลงานไปเครื่องมืออื่น
@@ -2090,7 +2342,10 @@ modules:
     - GET /api/production/v1/projects
     code:
     - modules/production/client.tsx::ConsoleClient
-    tests: []
+    tests:
+    - tests/production-console.test.tsx::reads the projects when the tab opens and shows approved over total
+    - tests/production-console.test.tsx::counts a project with no approval data as 0 approved
+    - tests/production-console.test.tsx::says there are no projects, and shows the hub message when the hub fails
     status: รอเงื่อนไข
   - id: FL-065
     name: สร้างโปรเจกต์ผลิต
@@ -2117,7 +2372,11 @@ modules:
     - POST /api/production/v1/projects
     code:
     - modules/production/client.tsx::ConsoleClient
-    tests: []
+    tests:
+    - tests/production-console.test.tsx::keeps the create button off until an id is typed, and the id field only accepts a-z, 0-9 and single dashes
+    - tests/production-console.test.tsx::sends id, name and client, then selects the new project, clears the form and reloads the list
+    - tests/production-console.test.tsx::uses the id as the name when no name is typed, and leaves the client out when it is empty
+    - tests/production-console.test.tsx::shows the hub message and keeps what was typed when the hub refuses
     status: รอเงื่อนไข
   - id: FL-066
     name: ดูรายละเอียดโปรเจกต์
@@ -2142,7 +2401,12 @@ modules:
     - GET /api/production/v1/projects/{slug}
     code:
     - modules/production/client.tsx::ConsoleClient
-    tests: []
+    tests:
+    - tests/production-console.test.tsx::reads the project and shows its files with review status, QA and the approved count
+    - tests/production-console.test.tsx::offers only the allowed next review steps for each file
+    - tests/production-console.test.tsx::posts the review change, shows what changed and reloads the project
+    - tests/production-console.test.tsx::shows the hub message when a review change is refused
+    - tests/production-console.test.tsx::shows the hub message when the project cannot be read
     status: รอเงื่อนไข
   - id: FL-067
     name: 'รีวิว: ส่งให้รีวิว'
@@ -2304,7 +2568,11 @@ modules:
     - POST /api/production/v1/projects/{slug}/package
     code:
     - modules/production/client.tsx::ConsoleClient
-    tests: []
+    tests:
+    - tests/production-console.test.tsx::sends the package request and tells the owner the file count and path, with a reminder to check before sending
+    - tests/production-console.test.tsx::keeps the button off while no file is approved
+    - tests/production-console.test.tsx::shows the hub message when the hub cannot package
+    - 'tests/production-console.test.tsx::does not send anything to a customer: the only call is to the hub package route'
     status: รอเงื่อนไข
   - id: FL-073
     name: ดูสายงาน (flows)
@@ -2331,7 +2599,17 @@ modules:
     code:
     - modules/production/client.tsx::ConsoleClient
     - modules/production/api.ts::stepState
-    tests: []
+    tests:
+    - tests/production-console.test.tsx::lists flows with status and finished steps
+    - tests/production-console.test.tsx::opens a flow, shows each step with its state and outputs, and the gate hint
+    - tests/production-console.test.tsx::goes to the project review from a waiting gate
+    - tests/production-console.test.tsx::offers resume only for a pending, waiting or failed flow
+    - tests/production-console.test.tsx::resumes a flow, follows the job every 1.5 seconds and reloads when it ends
+    - tests/production-console.test.tsx::shows the job error when the resumed flow fails
+    - tests/production-console.test.tsx::refuses text that is not JSON before calling the hub
+    - tests/production-console.test.tsx::starts a flow from valid JSON, opens it and clears the box
+    - tests/production-console.test.tsx::shows the hub's English flow error in Thai
+    - tests/production-console.test.tsx::shows the hub message when the flow list cannot be read
     status: รอเงื่อนไข
   - id: FL-074
     name: เริ่มสายงานจาก template
@@ -2526,7 +2804,7 @@ modules:
     - components/analytics/consent-banner.tsx::ConsentChoicesLink
     - lib/posthog-adapter.ts::loadPostHog
     tests:
-    - tests/consent-banner.test.tsx::control reopens the banner
+    - tests/consent-banner.test.tsx::the "Analytics choices" control reopens the banner
     - tests/browser-analytics.test.ts::withdrawing consent opts out and stops sending
     status: รอเงื่อนไข
   - id: FL-081
@@ -2558,7 +2836,7 @@ modules:
     - modules/cells/action-button.tsx::submitAction
     tests:
     - tests/browser-analytics.test.ts::drops titles, habit names, money amounts, notes, decision text, ids, URLs and unknown events
-    - tests/posthog-adapter.test.ts::before_send strips query strings
+    - tests/posthog-adapter.test.ts::before_send strips query strings, fragments, ids, referrer paths and the IP
     - tests/action-analytics.test.ts::habit_logged after a successful habit log
     - tests/action-analytics.test.ts::task_status_changed after a successful status change
     - tests/action-analytics.test.ts::owner_write_failed with server_error / client_error / network, and never the message
@@ -2588,8 +2866,8 @@ modules:
     - lib/sentry.ts::sentryOptions
     - lib/sentry.ts::scrubEvent
     tests:
-    - tests/sentry.test.ts::keeps only an allowlist
-    - tests/sentry.test.ts::redacts URLs to their origin
+    - 'tests/sentry.test.ts::keeps only an allowlist: the error, its stack, level, release and runtime'
+    - tests/sentry.test.ts::redacts URLs to their origin and drops email addresses in messages
     status: รอเงื่อนไข
 - id: M18
   name: งานอัตโนมัติของ repository
