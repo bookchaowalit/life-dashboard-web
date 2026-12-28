@@ -32,8 +32,6 @@ export interface OwnerCashView {
   byCurrency: Record<string, Waterfall>; streams: StreamLine[];
   targetPercent: number; feesPending: number; feeChecks: FeeCheck[];
   expenses: CellRecord[]; exceptions: number;
-  /** The ledger stopped giving new rows before its last page, so older revenue rows may be missing from every figure. */
-  ledgerIncomplete: boolean;
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
@@ -90,7 +88,7 @@ export function settingsFrom(env: Env): Settings {
 
 /** Pure: the month's waterfall, per-stream lines and the fee check from already-loaded rows. */
 export function computeOwnerCash(
-  input: { revenue: LedgerRow[]; transactions: CellRecord[]; reconciliations: CellRecord[]; ledgerTruncated?: boolean },
+  input: { revenue: LedgerRow[]; transactions: CellRecord[]; reconciliations: CellRecord[] },
   month: string, today: string, settings: Settings,
 ): OwnerCashView {
   const { start, end } = monthBounds(month);
@@ -150,7 +148,7 @@ export function computeOwnerCash(
     streams: [...lines.values()].map((l) => ({ ...l, revenue: round(l.revenue), fees: round(l.fees), grossProfit: round(l.revenue - l.fees) }))
       .sort((a, b) => STREAMS.indexOf(a.stream) - STREAMS.indexOf(b.stream) || a.currency.localeCompare(b.currency)),
     targetPercent: settings.targetThb > 0 ? Math.round((thb / settings.targetThb) * 1000) / 10 : 0,
-    feesPending, feeChecks, exceptions, ledgerIncomplete: input.ledgerTruncated ?? false,
+    feesPending, feeChecks, exceptions,
     expenses: expenses.sort((a, b) => Number(b.amount) - Number(a.amount)).slice(0, 10),
   };
 }
@@ -172,7 +170,7 @@ export function loadOwnerCash(env: Env, options: OwnerCashOptions = {}): Promise
       new CellClient(resolveCell('transactions', env, overrides)).list('transactions', { scope: BUSINESS_SCOPE }, 'desc'),
       new CellClient(resolveCell('reconciliations', env, overrides)).list('reconciliations', { source_type: 'wallet_export' }, 'desc'),
     ]);
-    return computeOwnerCash({ revenue: revenue.rows, ledgerTruncated: revenue.truncated, transactions, reconciliations }, month, today, settingsFrom(env));
+    return computeOwnerCash({ revenue, transactions, reconciliations }, month, today, settingsFrom(env));
   });
 }
 

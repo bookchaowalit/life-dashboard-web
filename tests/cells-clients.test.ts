@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 import { CellClient } from '../lib/cells/cell-client';
 import { cellRequest, CellError, resolveCell, validateApiUrl, bangkokDate, weekStart, type FetchLike } from '../lib/cells/core';
 import { HabitsClient } from '../lib/cells/habits';
-import { LedgerClient } from '../lib/cells/ledger';
+import { LEDGER_PAGE_ROWS, LedgerClient } from '../lib/cells/ledger';
+import { loadOwnerCash } from '../lib/cells/owner-cash';
 import { TasksClient } from '../lib/cells/tasks';
 
 const SECRET = 'tok-secret-123';
@@ -161,5 +162,26 @@ describe('LedgerClient', () => {
     expect(headers(calls[0]).Authorization).toBe('Bearer ledger-secret');
     await client.invoices('overdue');
     expect(new URL(calls[1].url).pathname).toBe('/api/v1/crm/ledger/invoices');
+  });
+
+  it('gives owner cash every ledger row, and no figures when the ledger cannot be read to its end', async () => {
+    const cash = (held: number, honoursOffset = true) => {
+      const { fetch } = mock(({ url }) => {
+        const { host, searchParams } = new URL(url);
+        if (host !== 'crm.example') return json({ items: [] });
+        const offset = honoursOffset ? Number(searchParams.get('offset')) : 0;
+        const count = Math.max(0, Math.min(held - offset, Number(searchParams.get('limit'))));
+        return json({ items: Array.from({ length: count }, (_, i) => (
+          { id: offset + i + 1, amount: 10, currency: 'THB', revenue_date: '2026-10-05', received: 1 })) });
+      });
+      const cells = { ...env, EMPIRE_TRANSACTIONS_API: 'https://transactions.example', EMPIRE_RECONCILIATIONS_API: 'https://reconciliations.example' };
+      return loadOwnerCash(cells, { fetch, now: new Date('2026-10-12T05:00:00Z') });
+    };
+    // Under, at and over one page, and far past it.
+    for (const held of [LEDGER_PAGE_ROWS - 1, LEDGER_PAGE_ROWS, LEDGER_PAGE_ROWS + 1, 12_345]) {
+      expect(await cash(held)).toMatchObject({ ok: true, data: { byCurrency: { THB: { revenue: held * 10 } }, streams: [{ rows: held }] } });
+    }
+    // A ledger that ignores the offset repeats its first page: stop there, and show no understated cash.
+    expect(await cash(LEDGER_PAGE_ROWS + 1, false)).toEqual({ ok: false, code: 'upstream', cell: 'ledger' });
   });
 });

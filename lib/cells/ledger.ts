@@ -1,5 +1,5 @@
 /** CRM ledger client (income instance), adapted from infra/mcp-server/src/crm-ledger.ts. Read only. */
-import { cellRequest, type CellConfig } from './core';
+import { CellError, cellRequest, type CellConfig } from './core';
 
 export type LedgerRow = Record<string, any>;
 export type Totals = Record<string, number>;
@@ -24,17 +24,17 @@ export class LedgerClient {
     return { rows: Array.isArray(out?.items) ? out.items : [], totals };
   }
 
-  /** Every matching row, page after page until a short one; `truncated` when the ledger stops giving new rows before that. */
-  async allRevenue(filters: { since?: string; until?: string } = {}): Promise<{ rows: LedgerRow[]; truncated: boolean }> {
+  /** Every matching row, page after page until a short one. Fails rather than return only part of the ledger. */
+  async allRevenue(filters: { since?: string; until?: string } = {}): Promise<LedgerRow[]> {
     // By id: a row added between two requests shifts the offsets and would otherwise be counted twice.
     const rows = new Map<unknown, LedgerRow>();
     for (let offset = 0; ; offset += LEDGER_PAGE_ROWS) {
       const before = rows.size;
       const page = (await this.revenue({ ...filters, limit: LEDGER_PAGE_ROWS, offset })).rows;
       for (const row of page) rows.set(row.id, row);
-      if (page.length < LEDGER_PAGE_ROWS) return { rows: [...rows.values()], truncated: false };
+      if (page.length < LEDGER_PAGE_ROWS) return [...rows.values()];
       // A full page with nothing new: the ledger ignores the offset, and reading on would never end.
-      if (rows.size === before) return { rows: [...rows.values()], truncated: true };
+      if (rows.size === before) throw new CellError('upstream', this.config.cell.id);
     }
   }
 

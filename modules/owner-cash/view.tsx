@@ -55,11 +55,6 @@ export default function OwnerCashViewComponent({ data }: { data: OwnerCashView }
         <a href={`/owner-cash?month=${previousMonth(data.month)}`}>เดือนก่อน</a>
         {!data.monthToDate ? <> · <a href="/owner-cash">เดือนนี้</a></> : null}
       </p>
-      {data.ledgerIncomplete ? (
-        <p className="cells-meta cells-danger" role="alert">
-          ให้ถือว่าตัวเลขหน้านี้ไม่ครบ: อ่านรายได้จาก ledger ได้ไม่ครบทุกหน้า รายการที่เก่ากว่าอาจไม่ถูกนับ
-        </p>
-      ) : null}
       <div className="cells-totals">
         <div className="cells-total">
           <span>เงินสดที่เจ้าของใช้ได้</span>
