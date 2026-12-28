@@ -7,8 +7,6 @@ export type Totals = Record<string, number>;
 const PREFIX = '/api/v1/crm/ledger';
 /** Most revenue rows the API returns for one request. */
 export const LEDGER_PAGE_ROWS = 500;
-/** Most revenue rows all pages together keep, so the reading always ends. Rows beyond it are left out. */
-export const LEDGER_MAX_ROWS = 20 * LEDGER_PAGE_ROWS;
 const clean = (params: Record<string, string | number | boolean | undefined>): Array<[string, string]> =>
   Object.entries(params).filter(([, value]) => value !== undefined).map(([key, value]) => [key, String(value)]);
 
@@ -26,17 +24,18 @@ export class LedgerClient {
     return { rows: Array.isArray(out?.items) ? out.items : [], totals };
   }
 
-  /** Every matching row, page after page until a short one; `truncated` when there are more than LEDGER_MAX_ROWS. */
+  /** Every matching row, page after page until a short one; `truncated` when the ledger stops giving new rows before that. */
   async allRevenue(filters: { since?: string; until?: string } = {}): Promise<{ rows: LedgerRow[]; truncated: boolean }> {
     // By id: a row added between two requests shifts the offsets and would otherwise be counted twice.
     const rows = new Map<unknown, LedgerRow>();
-    let more = true;
-    for (let offset = 0; more && offset <= LEDGER_MAX_ROWS; offset += LEDGER_PAGE_ROWS) {
+    for (let offset = 0; ; offset += LEDGER_PAGE_ROWS) {
+      const before = rows.size;
       const page = (await this.revenue({ ...filters, limit: LEDGER_PAGE_ROWS, offset })).rows;
       for (const row of page) rows.set(row.id, row);
-      more = page.length >= LEDGER_PAGE_ROWS;
+      if (page.length < LEDGER_PAGE_ROWS) return { rows: [...rows.values()], truncated: false };
+      // A full page with nothing new: the ledger ignores the offset, and reading on would never end.
+      if (rows.size === before) return { rows: [...rows.values()], truncated: true };
     }
-    return { rows: [...rows.values()].slice(0, LEDGER_MAX_ROWS), truncated: more || rows.size > LEDGER_MAX_ROWS };
   }
 
   async invoices(status: string, limit = 100): Promise<LedgerRow[]> {

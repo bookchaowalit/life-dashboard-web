@@ -32,8 +32,8 @@ export interface OwnerCashView {
   byCurrency: Record<string, Waterfall>; streams: StreamLine[];
   targetPercent: number; feesPending: number; feeChecks: FeeCheck[];
   expenses: CellRecord[]; exceptions: number;
-  /** The ledger holds more rows than one page load reads, so older revenue rows may be missing from every figure. */
-  ledgerLimitReached: boolean;
+  /** The ledger stopped giving new rows before its last page, so older revenue rows may be missing from every figure. */
+  ledgerIncomplete: boolean;
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
@@ -150,7 +150,7 @@ export function computeOwnerCash(
     streams: [...lines.values()].map((l) => ({ ...l, revenue: round(l.revenue), fees: round(l.fees), grossProfit: round(l.revenue - l.fees) }))
       .sort((a, b) => STREAMS.indexOf(a.stream) - STREAMS.indexOf(b.stream) || a.currency.localeCompare(b.currency)),
     targetPercent: settings.targetThb > 0 ? Math.round((thb / settings.targetThb) * 1000) / 10 : 0,
-    feesPending, feeChecks, exceptions, ledgerLimitReached: input.ledgerTruncated ?? false,
+    feesPending, feeChecks, exceptions, ledgerIncomplete: input.ledgerTruncated ?? false,
     expenses: expenses.sort((a, b) => Number(b.amount) - Number(a.amount)).slice(0, 10),
   };
 }

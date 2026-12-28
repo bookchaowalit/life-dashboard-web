@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import type { FetchLike } from '../lib/cells/core';
-import { LEDGER_MAX_ROWS, LEDGER_PAGE_ROWS }from '../lib/cells/ledger';
+import { LEDGER_PAGE_ROWS } from '../lib/cells/ledger';
 import {
   computeOwnerCash, DEFAULT_SETTINGS, loadOwnerCash, monthBounds, parseMonth, previousMonth, settingsFrom, streamOf,
 } from '../lib/cells/owner-cash';
@@ -135,17 +135,17 @@ describe('owner cash', () => {
     expect(down).toMatchObject({ ok: false });
   });
 
-  it('reads every ledger page and says the figures are incomplete only past the cap',async () => {
+  it('reads every ledger page and says the figures are incomplete only when paging stops early', async () => {
     const env = {
       EMPIRE_CRM_LEDGER_API: 'https://ledger.example', EMPIRE_CRM_LEDGER_TOKEN: 'tok-ledger-secret',
       EMPIRE_TRANSACTIONS_API: 'https://transactions.example', EMPIRE_RECONCILIATIONS_API: 'https://reconciliations.example',
       EMPIRE_CELL_TOKEN: 'tok-cell-secret',
     };
-    const page = async (held: number) => {
+    const page = async (held: number, honoursOffset = true) => {
       const fetch = (async (input: string | URL | Request) => {
         const url = new URL(String(input));
         if (url.host !== 'ledger.example') return Response.json({ items: [] });
-        const offset = Number(url.searchParams.get('offset'));
+        const offset = honoursOffset ? Number(url.searchParams.get('offset')) : 0;
         const count = Math.max(0, Math.min(held - offset, Number(url.searchParams.get('limit'))));
         return Response.json({ items: Array.from({ length: count }, (_, i) => ({ ...REVENUE[2], id: offset + i + 1 })), totals: {} });
       }) as FetchLike;
@@ -153,18 +153,16 @@ describe('owner cash', () => {
       if (!result.ok) throw new Error(result.code);
       return { data: result.data, html: renderToStaticMarkup(<OwnerCashView data={result.data} />) };
     };
-    for (const held of [LEDGER_PAGE_ROWS - 1, LEDGER_PAGE_ROWS, LEDGER_PAGE_ROWS + 1, LEDGER_MAX_ROWS]) {
+    for (const held of [LEDGER_PAGE_ROWS - 1, LEDGER_PAGE_ROWS, LEDGER_PAGE_ROWS + 1, 10_000, 10_001, 12_345]) {
       const whole = await page(held);
       expect(whole.data.streams[0].rows).toBe(held);
-      expect(whole.data.ledgerLimitReached).toBe(false);
+      expect(whole.data.ledgerIncomplete).toBe(false);
       expect(whole.html).not.toContain('ตัวเลขหน้านี้ไม่ครบ');
     }
-    for (const held of [LEDGER_MAX_ROWS + 1, LEDGER_MAX_ROWS + LEDGER_PAGE_ROWS]) {
-      const full = await page(held);
-      expect(full.data.streams[0].rows).toBe(LEDGER_MAX_ROWS);
-      expect(full.data.ledgerLimitReached).toBe(true);
-      expect(full.html).toContain('ตัวเลขหน้านี้ไม่ครบ');
-      expect(full.html).toContain('ไม่เกิน 10000 รายการ');
-    }
+    // A ledger that ignores the offset repeats its first page: stop, count those rows once and say so.
+    const stuck = await page(LEDGER_PAGE_ROWS + 1, false);
+    expect(stuck.data.streams[0].rows).toBe(LEDGER_PAGE_ROWS);
+    expect(stuck.data.ledgerIncomplete).toBe(true);
+    expect(stuck.html).toContain('ตัวเลขหน้านี้ไม่ครบ');
   });
 });
