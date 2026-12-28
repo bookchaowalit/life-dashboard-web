@@ -12,7 +12,7 @@
 import { CellClient, type CellRecord } from './cell-client';
 import { bangkokDate, load, resolveCell, type Env, type FetchLike, type Loaded } from './core';
 import { addMoney, type Money } from './finance';
-import { LEDGER_MAX_ROWS, LedgerClient, type LedgerRow } from './ledger';
+import { LedgerClient, type LedgerRow } from './ledger';
 
 export const BUSINESS_SCOPE = 'solo_empire';
 export const STREAMS = ['freelance-seo', 'freelance-dev-automation', 'other'] as const;
@@ -32,7 +32,7 @@ export interface OwnerCashView {
   byCurrency: Record<string, Waterfall>; streams: StreamLine[];
   targetPercent: number; feesPending: number; feeChecks: FeeCheck[];
   expenses: CellRecord[]; exceptions: number;
-  /** The ledger read came back full, so older revenue rows may be missing from every figure. */
+  /** The ledger holds more rows than one page load reads, so older revenue rows may be missing from every figure. */
   ledgerLimitReached: boolean;
 }
 
@@ -90,7 +90,7 @@ export function settingsFrom(env: Env): Settings {
 
 /** Pure: the month's waterfall, per-stream lines and the fee check from already-loaded rows. */
 export function computeOwnerCash(
-  input: { revenue: LedgerRow[]; transactions: CellRecord[]; reconciliations: CellRecord[] },
+  input: { revenue: LedgerRow[]; transactions: CellRecord[]; reconciliations: CellRecord[]; ledgerTruncated?: boolean },
   month: string, today: string, settings: Settings,
 ): OwnerCashView {
   const { start, end } = monthBounds(month);
@@ -150,7 +150,7 @@ export function computeOwnerCash(
     streams: [...lines.values()].map((l) => ({ ...l, revenue: round(l.revenue), fees: round(l.fees), grossProfit: round(l.revenue - l.fees) }))
       .sort((a, b) => STREAMS.indexOf(a.stream) - STREAMS.indexOf(b.stream) || a.currency.localeCompare(b.currency)),
     targetPercent: settings.targetThb > 0 ? Math.round((thb / settings.targetThb) * 1000) / 10 : 0,
-    feesPending, feeChecks, exceptions, ledgerLimitReached: input.revenue.length >= LEDGER_MAX_ROWS,
+    feesPending, feeChecks, exceptions, ledgerLimitReached: input.ledgerTruncated ?? false,
     expenses: expenses.sort((a, b) => Number(b.amount) - Number(a.amount)).slice(0, 10),
   };
 }
@@ -168,11 +168,11 @@ export function loadOwnerCash(env: Env, options: OwnerCashOptions = {}): Promise
     // A failing cell throws a CellError naming that cell, which `load` turns into its unavailable state.
     const [revenue, transactions, reconciliations] = await Promise.all([
       // From the start of last month: rows paid out this month can be dated last month, and the fee check needs them.
-      ledger.revenue({ since: monthBounds(previousMonth(month)).start, until: end, limit: LEDGER_MAX_ROWS }),
+      ledger.allRevenue({ since: monthBounds(previousMonth(month)).start, until: end }),
       new CellClient(resolveCell('transactions', env, overrides)).list('transactions', { scope: BUSINESS_SCOPE }, 'desc'),
       new CellClient(resolveCell('reconciliations', env, overrides)).list('reconciliations', { source_type: 'wallet_export' }, 'desc'),
     ]);
-    return computeOwnerCash({ revenue: revenue.rows, transactions, reconciliations }, month, today, settingsFrom(env));
+    return computeOwnerCash({ revenue: revenue.rows, ledgerTruncated: revenue.truncated, transactions, reconciliations }, month, today, settingsFrom(env));
   });
 }
 

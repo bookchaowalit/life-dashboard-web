@@ -1005,7 +1005,7 @@ modules:
     details:
     - เดือนผิดรูปแบบหรืออนาคต → ใช้เดือนปัจจุบัน; มีลิงก์เดือนก่อนและถัดไป
     - อ่าน 3 ชุด ล้มชุดใดทั้งหน้าใช้ไม่ได้
-    - อ่านรายได้จาก ledger ครั้งเดียวไม่เกิน 500 รายการ ถึงเพดานแล้วหน้าแสดงข้อความว่าตัวเลขไม่ครบ
+    - อ่านรายได้จาก ledger ทีละ 500 รายการจนครบ ไม่เกิน 10000 รายการ ถ้ามีมากกว่านั้นหน้าแสดงข้อความว่าตัวเลขไม่ครบ
     - ภาษี = max(0, กำไรดำเนินงาน) x อัตราภาษี
     - ปรับได้ด้วย env OWNER_CASH_TARGET_THB, OWNER_CASH_TAX_RATE, OWNER_CASH_REINVEST_RATE (อัตรา 0≤x<1) มีค่าเริ่มต้นในโค้ด
     - เทียบเป้าเฉพาะ THB
@@ -1033,7 +1033,7 @@ modules:
     - tests/owner-cash.test.tsx::checks Stripe fees against the fee transactions of the same payouts
     - tests/owner-cash.test.tsx::parses the month and the settings safely
     - tests/owner-cash.test.tsx::loads from the three cells and renders without leaking the token
-    - tests/owner-cash.test.tsx::says the figures are incomplete once the ledger read reaches its limit
+    - tests/owner-cash.test.tsx::reads every ledger page and says the figures are incomplete only past the cap
     status: ใช้งานในโค้ด
 - id: M09
   name: คอนเทนต์ ข้อเสนอขาย และโอกาส
