@@ -1,4 +1,5 @@
 import type { OwnerCashView, Stream, Waterfall } from '@/lib/cells/owner-cash';
+import { LEDGER_MAX_ROWS } from '@/lib/cells/ledger';
 import { previousMonth } from '@/lib/cells/owner-cash';
 import { baht, Progress } from '@/modules/cells/ui';
 
@@ -55,6 +56,11 @@ export default function OwnerCashViewComponent({ data }: { data: OwnerCashView }
         <a href={`/owner-cash?month=${previousMonth(data.month)}`}>เดือนก่อน</a>
         {!data.monthToDate ? <> · <a href="/owner-cash">เดือนนี้</a></> : null}
       </p>
+      {data.ledgerLimitReached ? (
+        <p className="cells-meta cells-danger" role="alert">
+          {`ให้ถือว่าตัวเลขหน้านี้ไม่ครบ: อ่านรายได้จาก ledger ได้ไม่เกิน ${LEDGER_MAX_ROWS} รายการ และครั้งนี้ถึงเพดานแล้ว รายการที่เก่ากว่าอาจไม่ถูกนับ`}
+        </p>
+      ) : null}
       <div className="cells-totals">
         <div className="cells-total">
           <span>เงินสดที่เจ้าของใช้ได้</span>

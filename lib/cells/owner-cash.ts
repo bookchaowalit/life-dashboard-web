@@ -12,7 +12,7 @@
 import { CellClient, type CellRecord } from './cell-client';
 import { bangkokDate, load, resolveCell, type Env, type FetchLike, type Loaded } from './core';
 import { addMoney, type Money } from './finance';
-import { LedgerClient, type LedgerRow } from './ledger';
+import { LEDGER_MAX_ROWS, LedgerClient, type LedgerRow } from './ledger';
 
 export const BUSINESS_SCOPE = 'solo_empire';
 export const STREAMS = ['freelance-seo', 'freelance-dev-automation', 'other'] as const;
@@ -32,6 +32,8 @@ export interface OwnerCashView {
   byCurrency: Record<string, Waterfall>; streams: StreamLine[];
   targetPercent: number; feesPending: number; feeChecks: FeeCheck[];
   expenses: CellRecord[]; exceptions: number;
+  /** The ledger read came back full, so older revenue rows may be missing from every figure. */
+  ledgerLimitReached: boolean;
 }
 
 const round = (value: number) => Math.round(value * 100) / 100;
@@ -148,7 +150,7 @@ export function computeOwnerCash(
     streams: [...lines.values()].map((l) => ({ ...l, revenue: round(l.revenue), fees: round(l.fees), grossProfit: round(l.revenue - l.fees) }))
       .sort((a, b) => STREAMS.indexOf(a.stream) - STREAMS.indexOf(b.stream) || a.currency.localeCompare(b.currency)),
     targetPercent: settings.targetThb > 0 ? Math.round((thb / settings.targetThb) * 1000) / 10 : 0,
-    feesPending, feeChecks, exceptions,
+    feesPending, feeChecks, exceptions, ledgerLimitReached: input.revenue.length >= LEDGER_MAX_ROWS,
     expenses: expenses.sort((a, b) => Number(b.amount) - Number(a.amount)).slice(0, 10),
   };
 }
@@ -166,7 +168,7 @@ export function loadOwnerCash(env: Env, options: OwnerCashOptions = {}): Promise
     // A failing cell throws a CellError naming that cell, which `load` turns into its unavailable state.
     const [revenue, transactions, reconciliations] = await Promise.all([
       // From the start of last month: rows paid out this month can be dated last month, and the fee check needs them.
-      ledger.revenue({ since: monthBounds(previousMonth(month)).start, until: end, limit: 500 }),
+      ledger.revenue({ since: monthBounds(previousMonth(month)).start, until: end, limit: LEDGER_MAX_ROWS }),
       new CellClient(resolveCell('transactions', env, overrides)).list('transactions', { scope: BUSINESS_SCOPE }, 'desc'),
       new CellClient(resolveCell('reconciliations', env, overrides)).list('reconciliations', { source_type: 'wallet_export' }, 'desc'),
     ]);
