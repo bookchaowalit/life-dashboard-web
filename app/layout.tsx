@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from 'next';
-import { Noto_Sans_Thai } from 'next/font/google';
+import { notoThai, preloadFonts } from './fonts';
 
 import AnalyticsProvider from '@/components/analytics/analytics-provider';
 import { LoadingBar } from '@/components/link-pending';
@@ -15,11 +15,10 @@ export const metadata: Metadata = {
   icons: { icon: '/icons/icon-192.png', apple: '/icons/apple-touch-icon.png' },
 };
 
-const notoThai = Noto_Sans_Thai({ subsets: ['thai', 'latin'], display: 'swap', variable: '--font-thai' });
-
 export const viewport: Viewport = { themeColor: '#1d211f' };
 
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
+  preloadFonts(notoThai);
   return (
     <html lang="th" className={notoThai.variable}>
       <body>
