@@ -36,7 +36,7 @@ export async function ownerAction(
     return NextResponse.json({ ok: true, ...(result && typeof result === 'object' ? result : {}) }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     if (error instanceof CellError) {
-      const status = error.code === 'not_found' ? 404 : error.code === 'conflict' ? 409 : error.code === 'invalid' ? 400
+      const status = error.code === 'not_found' ? 404 : error.code === 'conflict' ? 409 : error.code === 'invalid' ? 400 : error.code === 'busy' ? 429
         : error.code === 'not_configured' ? 503 : 502;
       const label = error.code === 'not_configured' || error.code === 'unreachable' ? 'ไม่พร้อมใช้งาน' : 'บันทึกไม่สำเร็จ';
       return failure(status, error.code === 'not_configured' ? 'cell_unavailable' : error.code, `${label}: ${reasonText(error.code)}`);
