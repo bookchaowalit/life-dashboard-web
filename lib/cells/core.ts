@@ -8,7 +8,7 @@ import { randomUUID } from 'node:crypto';
 export type Env = Record<string, string | undefined>;
 export type FetchLike = typeof fetch;
 
-export type CellErrorCode = 'not_configured' | 'unreachable' | 'unauthorized' | 'not_found' | 'conflict' | 'invalid' | 'upstream';
+export type CellErrorCode = 'not_configured' | 'unreachable' | 'unauthorized' | 'not_found' | 'conflict' | 'invalid' | 'busy' | 'upstream';
 
 export class CellError extends Error {
   constructor(readonly code: CellErrorCode, readonly cell: string, readonly status: number | null = null) {
@@ -84,6 +84,7 @@ function classify(status: number): CellErrorCode {
   if (status === 404) return 'not_found';
   if (status === 409 || status === 412) return 'conflict';
   if (status === 400 || status === 422) return 'invalid';
+  if (status === 429) return 'busy';
   return 'upstream';
 }
 
