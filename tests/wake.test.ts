@@ -26,6 +26,13 @@ describe('wakeCells', () => {
     await expect(wakeCells(env, { fetch: (async () => { throw new Error('down'); }) as never })).resolves.toBeUndefined();
   });
 
+  it('is for a page that opens, not for a move between pages', async () => {
+    const { isPageOpen } = await import('@/lib/cells/wake');
+    expect(isPageOpen(new Headers({ 'sec-fetch-dest': 'document' }))).toBe(true);
+    expect(isPageOpen(new Headers({ 'sec-fetch-dest': 'empty' }))).toBe(false);
+    expect(isPageOpen(new Headers())).toBe(false);
+  });
+
   it('does nothing without configured cells', async () => {
     const { wakeCells } = await import('@/lib/cells/wake');
     const fetch = vi.fn();
