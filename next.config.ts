@@ -14,7 +14,8 @@ const referrerPolicy = {
   headers: [{ key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' }],
 };
 const framePolicy = {
-  source: '/((?!api/(?!auth/|health$|owner/)).*)',
+  // The proxy serves /api/<service>/<path>: a bare /api/<service> is an ordinary 404 page and gets the ban here.
+  source: '/((?!api/(?!auth/|health$|owner/)[^/]+/.).*)',
   headers: [{ key: 'Content-Security-Policy', value: "frame-ancestors 'none'" }],
 };
 

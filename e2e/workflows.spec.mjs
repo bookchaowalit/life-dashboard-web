@@ -81,16 +81,23 @@ test.describe('labs, from input to verdict', () => {
   });
 
   test('HMAC: normal passes, a changed amount, a replay and a late request are refused', async ({ page }) => {
+    // Signing is made slow, so a step that does not wait for it fails here rather than now and then.
+    await page.addInitScript(() => {
+      const sign = crypto.subtle.sign.bind(crypto.subtle);
+      crypto.subtle.sign = async (...args) => { await new Promise((done) => setTimeout(done, 300)); return sign(...args); };
+    });
     await page.goto('/learn/12-machine-identity');
     await expect(page.locator('#hVerdict')).toContainText('Request พร้อมส่ง');
     await page.getByRole('button', { name: 'ส่งตามปกติ', exact: true }).click();
     await expect(page.locator('#hVerdict')).toContainText('HTTP/1.1 201 Created');
     await page.getByRole('button', { name: 'สร้าง request ใหม่ + เซ็น' }).click();
+    await expect(page.locator('#hVerdict')).toContainText('Request พร้อมส่ง'); // the new request is signed
     await page.getByRole('button', { name: 'มีคนแก้ amount ระหว่างทาง' }).click();
     await expect(page.locator('#hVerdict')).toContainText('invalid_signature');
     await page.getByRole('button', { name: 'ส่ง request เดิมซ้ำ (replay)' }).click();
     await expect(page.locator('#hVerdict')).toContainText('replayed_request');
     await page.getByRole('button', { name: 'สร้าง request ใหม่ + เซ็น' }).click();
+    await expect(page.locator('#hVerdict')).toContainText('Request พร้อมส่ง'); // the new request is signed
     await page.getByRole('button', { name: 'ส่งถึงช้าไป 10 นาที' }).click();
     await expect(page.locator('#hVerdict')).toContainText('request_expired');
   });

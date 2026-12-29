@@ -23,7 +23,10 @@ const chapter = async (slug: string) => {
 };
 const $ = (id: string) => view.container.querySelector(`#${id}`) as HTMLElement;
 const verdict = (id: string) => $(id).textContent ?? "";
-/** Waits for the result of an action that ends in Web Crypto: the page must change and be quiet for 30 ms,
+/** What the labs write their answers into. Other parts of a page (a TOTP clock) change on their own. */
+const outputs = () => ["jToken", "jVerdict", "hBase", "hWire", "hVerdict", "sSigOut", "sVerdict"]
+  .map((id) => $(id)?.innerHTML ?? "").join("\n");
+/** Waits for the result of an action that ends in Web Crypto: a lab's output must change and be quiet for 30 ms,
  * or `until` must hold. There is no fixed number of turns; it fails with a message after 8 seconds. */
 const waitFor = async (before: string, until?: () => boolean) => {
   const deadline = Date.now() + 8000;
@@ -31,7 +34,7 @@ const waitFor = async (before: string, until?: () => boolean) => {
   let since = 0;
   for (;;) {
     await flush(1);
-    const now = view.container.innerHTML;
+    const now = outputs();
     if (until) {
       if (until()) return;
     } else if (now !== before) {
@@ -42,7 +45,7 @@ const waitFor = async (before: string, until?: () => boolean) => {
 };
 /** Clicks, then waits for the visible result. `sync` is for answers that need no crypto and may look the same as before. */
 const press = async (node: Element | null, options: { until?: () => boolean; sync?: boolean } = {}) => {
-  const before = view.container.innerHTML;
+  const before = outputs();
   await click(node);
   if (options.sync) { await flush(1); return; }
   await waitFor(before, options.until);
@@ -159,6 +162,19 @@ describe("FL-042 JWT lab", () => {
     expect(payload).toMatchObject({ sub: "user_001", iss: "https://auth.example.com", aud: "erp-api", scope: "invoice:read" });
     expect(payload.exp - payload.iat).toBe(900);
     expect(verdict("jVerdict")).toContain("รอ token");
+  });
+
+  it("waits for the lab's own answer, not for another change on the page", async () => {
+    await chapter("00-auth-architecture");
+    const real = crypto.subtle.sign.bind(crypto.subtle);
+    const slow = vi.spyOn(crypto.subtle, "sign").mockImplementation(async (...args) => {
+      await new Promise((done) => setTimeout(done, 200));
+      return real(...args);
+    });
+    setTimeout(() => view.container.append("tick"), 10); // the TOTP clock does this once a second
+    await sign();
+    slow.mockRestore();
+    expect(verdict("jVerdict")).toContain("มี token แล้ว");
   });
 
   it("asks for a signature first when a send button is pressed with no token", async () => {
