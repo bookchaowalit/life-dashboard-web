@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { rowsWithKeys } from '@/lib/row-keys';
 import { ApiError, getDetail, getOverview, pageSize } from './api';
 import type { Detail, Filters, Overview } from './api';
@@ -65,7 +65,7 @@ export default function KnowledgeClient() {
   }, [selected, token, refresh]);
 
   function filter(patch: Partial<Filters>) { setFilters(current => ({ ...current, ...patch, offset: 0 })); }
-  function search(event: FormEvent) { event.preventDefault(); filter({ q: query.trim() }); }
+  function search(event: SubmitEvent) { event.preventDefault(); filter({ q: query.trim() }); }
   function select(path: string) {
     setSelected(path);
     if (window.matchMedia('(max-width: 1100px)').matches) detailRef.current?.scrollIntoView({ block: 'start' });
