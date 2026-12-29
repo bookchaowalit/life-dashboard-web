@@ -182,6 +182,6 @@ describe('LedgerClient', () => {
       expect(await cash(held)).toMatchObject({ ok: true, data: { byCurrency: { THB: { revenue: held * 10 } }, streams: [{ rows: held }] } });
     }
     // A ledger that ignores the offset repeats its first page: stop there, and show no understated cash.
-    expect(await cash(LEDGER_PAGE_ROWS + 1, false)).toEqual({ ok: false, code: 'upstream', cell: 'ledger' });
+    expect(await cash(LEDGER_PAGE_ROWS + 1, false)).toEqual({ ok: false, code: 'incomplete', cell: 'ledger' });
   });
 });

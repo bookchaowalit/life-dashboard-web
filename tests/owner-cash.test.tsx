@@ -6,6 +6,7 @@ import {
   computeOwnerCash, DEFAULT_SETTINGS, loadOwnerCash, monthBounds, parseMonth, previousMonth, settingsFrom, streamOf,
 } from '../lib/cells/owner-cash';
 import { MODULES } from '../lib/modules';
+import { Gate } from '../modules/cells/ui';
 import OwnerCashView from '../modules/owner-cash/view';
 
 const NOW = new Date('2026-11-20T05:00:00Z'); // 20 Nov in Bangkok
@@ -132,5 +133,22 @@ describe('owner cash', () => {
 
     const down = await loadOwnerCash(env, { fetch: (async () => Response.json({}, { status: 503 })) as FetchLike, now: NOW });
     expect(down).toMatchObject({ ok: false });
+  });
+
+  it('warns that the figures are incomplete when the ledger repeats a page', async () => {
+    // A full page whatever the offset: the ledger ignores it.
+    const page = Array.from({ length: 500 }, (_, i) => ({ id: i + 1, revenue_date: '2026-11-03', amount: 10, currency: 'THB', received: 1 }));
+    const fetch = (async (input: string | URL | Request) => Response.json(
+      { items: new URL(String(input)).host === 'ledger.example' ? page : [] })) as FetchLike;
+    const env = {
+      EMPIRE_CRM_LEDGER_API: 'https://ledger.example', EMPIRE_CRM_LEDGER_TOKEN: 'fake',
+      EMPIRE_TRANSACTIONS_API: 'https://transactions.example', EMPIRE_RECONCILIATIONS_API: 'https://reconciliations.example',
+      EMPIRE_CELL_TOKEN: 'fake',
+    };
+    const result = await loadOwnerCash(env, { fetch, now: NOW });
+    const html = renderToStaticMarkup(<Gate result={result}>{(data) => <OwnerCashView data={data} />}</Gate>);
+    expect(html).toContain('ตัวเลขยังไม่ครบ');
+    expect(html).not.toContain('บริการตอบกลับผิดปกติ');
+    expect(html).not.toContain('THB');
   });
 });

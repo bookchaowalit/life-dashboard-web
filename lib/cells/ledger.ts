@@ -34,7 +34,7 @@ export class LedgerClient {
       for (const row of page) rows.set(row.id, row);
       if (page.length < LEDGER_PAGE_ROWS) return [...rows.values()];
       // A full page with nothing new: the ledger ignores the offset, and reading on would never end.
-      if (rows.size === before) throw new CellError('upstream', this.config.cell.id);
+      if (rows.size === before) throw new CellError('incomplete', this.config.cell.id);
     }
   }
 
