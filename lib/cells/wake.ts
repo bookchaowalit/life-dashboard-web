@@ -6,6 +6,14 @@ import { CELLS, cellRequest, resolveCell, type CellId, type Env, type FetchLike 
 
 /** Shorter than the ten idle minutes after which the host puts a cell to sleep. */
 export const WAKE_EVERY_MS = 5 * 60_000;
+
+/**
+ * True when the browser loads a whole page, not when the owner moves between pages. `last` below lives in one server
+ * instance and the host runs several, so each new one would wake every cell again; the gateway counts those requests
+ * and refused the page's own reads for the rest of the minute (2026-12-29). Next hides its own RSC header from pages.
+ */
+export const isPageOpen = (headers: Headers): boolean => headers.get('sec-fetch-dest') === 'document';
+
 let last = Number.NEGATIVE_INFINITY;
 
 /** Never throws and tells nothing about a cell: a page shows its own state when it reads one. */
