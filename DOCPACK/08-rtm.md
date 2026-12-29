@@ -60,7 +60,7 @@ related: 05-srs.md, 06-ux-flows.md, 07-test-uat.md, 12-trd-api-data.md
 | GAP-04 | ~~ไม่มี test ของ `requirePageOwner` และ shell (FR-05, FR-06)~~ **ปิดแล้ว** | หน้าที่ลืมเรียก guard อาจหลุด | `tests/owner-page-guard.test.ts` ตรวจว่าทุก `app/**/page.tsx` ยกเว้น `/login` เรียก `requirePageOwner()` |
 | GAP-05 | hosted smoke/UAT ยังไม่ได้รัน | ยังไม่มีหลักฐาน phase 1 | ทำหลัง activation prerequisites ครบ |
 | GAP-06 | ไม่มี NFR วัดได้สำหรับ latency/uptime/RTO/RPO | ประเมิน go-live ไม่ได้ | เจ้าของกำหนดเป้าหมาย **[ต้องยืนยัน]** |
-| GAP-07 | ไม่พบ CI pipeline ของ `apps/solo-web` | test อาจไม่ถูกรันก่อน deploy | **[ต้องยืนยัน]** แผน CI (WP8) |
+| GAP-07 | ~~ไม่พบ CI pipeline ของ `apps/solo-web`~~ **ปิดแล้ว 2026-12-28** | test อาจไม่ถูกรันก่อน deploy | `.github/workflows/ci.yml` ของ repo นี้รัน lint, test, build, security, design floor และ accessibility ทุก PR และบน `main` (ล่าสุดผ่าน) |
 
 ## การอนุมัติ
 

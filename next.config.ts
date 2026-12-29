@@ -10,12 +10,18 @@ const securityHeaders = [
   { key: 'Strict-Transport-Security', value: 'max-age=31536000' },
 ];
 
+// File names in public/fonts hold a content hash (app/fonts.css).
+const FONT_CACHE = {
+  source: '/fonts/:file*',
+  headers: [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }],
+};
+
 const config: NextConfig = {
   reactStrictMode: true,
   serverExternalPackages: ['@sentry/server-runtime-injection'],
   turbopack: { root: process.cwd() },
   async headers() {
-    return [{ source: '/:path*', headers: securityHeaders }];
+    return [{ source: '/:path*', headers: securityHeaders }, FONT_CACHE];
   },
 };
 

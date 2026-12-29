@@ -71,6 +71,9 @@ export function readConfig(
   return { key, host: (env.host?.trim() || DEFAULT_HOST).replace(/\/+$/, '') };
 }
 
+// What the owner studies is as private as the rest: the name of a lesson, course or lab becomes ":id" too.
+const STUDY = /^(\/learn\/(?:expertise|university\/labs|university(?!\/(?:labs|research)(?:\/|$))))\/[^/]+/;
+
 // Path only: no origin, query string or fragment; id-like segments become ":id".
 export function sanitizePath(url: string): string {
   let pathname = '/';
@@ -90,7 +93,8 @@ export function sanitizePath(url: string): string {
       }
       return ID_SEGMENT.some((pattern) => pattern.test(decoded)) ? ':id' : segment;
     })
-    .join('/');
+    .join('/')
+    .replace(STUDY, '$1/:id');
 }
 
 export function sanitizeProps(event: string, props: Record<string, unknown> = {}): EventProps | null {
