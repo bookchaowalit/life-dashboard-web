@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { Fragment } from 'react';
 
 import {
   DOCUMENTS, EVIDENCE, FINDING, type Kind, kindGroups, kindLabel, ORIGIN, PHASE, PRIORITY, PROJECT_KIND, PROOF_STATE, ROLE, SEVERITY, STAGE, type Workspace,
@@ -223,6 +224,12 @@ export function DocumentList({ projectId }: { projectId: number }) {
   );
 }
 
+/** Keys such as REQ-001, none of them broken over two lines. */
+function Keys({ values }: { values: string[] }) {
+  if (!values.length) return '-';
+  return values.map((value, i) => <Fragment key={value}>{i > 0 && ', '}<span className="an-key">{value}</span></Fragment>);
+}
+
 export function Rtm({ rows }: { rows: DocumentRow[] }) {
   return (
     <table className="cells-table an-stack">
@@ -231,9 +238,9 @@ export function Rtm({ rows }: { rows: DocumentRow[] }) {
         {rows.map((r) => (
           <tr key={r.id}>
             <td data-label="ความต้องการ">{r.key} {r.title}</td>
-            <td data-label="มาจาก">{r.sources.join(', ') || '-'}</td>
-            <td data-label="แบบ">{r.designs.join(', ') || '-'}</td>
-            <td data-label="กรณีทดสอบ">{r.tests.join(', ') || '-'}</td>
+            <td data-label="มาจาก"><Keys values={r.sources} /></td>
+            <td data-label="แบบ"><Keys values={r.designs} /></td>
+            <td data-label="กรณีทดสอบ"><Keys values={r.tests} /></td>
             <td data-label="งานและหลักฐาน">{r.evidence.map((e) => `${EVIDENCE[e.kind]} ${e.ref} (${PROOF_STATE[e.state]})`).join(', ') || '-'}</td>
             <td data-label="ถึงขั้นไหน">{STAGE[r.stage] ?? r.stage}</td>
           </tr>

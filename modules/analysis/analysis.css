@@ -74,6 +74,7 @@
 .m-analysis .exp-table th { background: #eef0ea; }
 .m-analysis .cells-table { font-size: 14px; }
 .m-analysis .an-stack td { vertical-align: top; overflow-wrap: break-word; }
+.m-analysis .an-key, .m-analysis .an-stack td + td a, .m-analysis .an-stack .cells-pill { white-space: nowrap; }
 .m-analysis .an-acceptance { margin-top: 14px; padding: 12px 16px; border: 1px solid #d3d4cb; border-radius: 6px; background: #f7f7f4; }
 .m-analysis .an-acceptance p { margin: 4px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
@@ -100,7 +101,12 @@
 .m-analysis .an-entry h3 { margin: 0 0 4px; font-size: 1.05rem; }
 
 @media (max-width: 860px) { .m-analysis .an-split { grid-template-columns: minmax(0, 1fr); } }
+@media (min-width: 701px) {
+  .m-analysis .cells-totals { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .m-analysis .an-phases { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 @media (max-width: 700px) {
+  .m-analysis .cells-totals > :last-child:nth-child(odd) { grid-column: 1 / -1; }
   .m-analysis .cells-totals { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .m-analysis .cells-total { padding: 12px; }
   .m-analysis .cells-main { padding: 20px 16px 48px; }
