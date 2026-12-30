@@ -73,7 +73,7 @@ export default function IncomeViewComponent({ data, filter }: { data: IncomeView
       <section className="cells-section">
         <h2>บัญชีที่ใช้หาเงิน<small>
           {data.accounts.length
-            ? `พร้อมใช้ ${data.accountCounts.ready} · สมัครแล้ว ${data.accountCounts.signed_up} · ยังไม่แน่ใจ ${data.accountCounts.unsure} · ต้องเปิด ${data.accountCounts.to_open}`
+            ? `พร้อมใช้ ${data.accountCounts.ready} · สมัครแล้ว ${data.accountCounts.signed_up} · ยังไม่แน่ใจ ${data.accountCounts.unsure} · ต้องเปิด ${data.accountCounts.to_open}${data.accountCounts.other ? ` · อื่น ๆ ${data.accountCounts.other}` : ''}`
             : 'อ่านรายการบัญชีไม่ได้ในตอนนี้'}
         </small></h2>
         {toOpen.length > 0 && (
