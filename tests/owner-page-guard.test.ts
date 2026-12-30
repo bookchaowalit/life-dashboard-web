@@ -38,11 +38,23 @@ function importsByName(program: Program, name: string, from: string): boolean {
   );
 }
 
-// How many times an identifier with this name appears anywhere under the node.
+// How many times an identifier with this name appears anywhere under the node, except where it is only the name of a
+// property (`flags.requirePageOwner`, `{ requirePageOwner: true }`), which cannot replace the import.
 function countIdentifier(node: unknown, name: string): number {
   if (typeof node !== 'object' || node === null) return 0;
+  if ('type' in node && 'computed' in node && !node.computed) {
+    if (node.type === 'MemberExpression' && 'object' in node) return countIdentifier(node.object, name);
+    if (node.type === 'Property' && 'value' in node) return countIdentifier(node.value, name);
+  }
   const self = 'type' in node && node.type === 'Identifier' && 'name' in node && node.name === name ? 1 : 0;
   return Object.values(node).reduce<number>((sum, child) => sum + countIdentifier(child, name), self);
+}
+
+// True when a parameter has a default value (`{ data = load() }`): it runs before the first statement of the body.
+function hasDefault(node: unknown): boolean {
+  if (typeof node !== 'object' || node === null) return false;
+  if ('type' in node && node.type === 'AssignmentPattern') return true;
+  return Object.values(node).some(hasDefault);
 }
 
 // True for exactly `await requirePageOwner();`: nothing chained to the call, assigned or combined.
@@ -95,6 +107,7 @@ function guardProblem(source: string, file = 'page.tsx'): string | null {
   if (page.type !== 'FunctionDeclaration' || page.generator) {
     return 'has a default export that is not a function declaration';
   }
+  if (hasDefault(page.params)) return 'has a parameter with a default value, which runs before the guard';
   if (!isGuardStatement(page.body?.body[0])) {
     return 'does not start its default export with the statement `await requirePageOwner();`';
   }
@@ -170,6 +183,23 @@ describe('checker on fixture directories', () => {
     expect(findings.map((f) => f.page)).toEqual(['nested/deep/page.tsx', 'plain/page.js', 'raw/page.ts']);
     const message = findings.map((f) => `app/${f.page} ${f.problem}`).join('\n');
     expect(message).toContain('app/nested/deep/page.tsx');
+  });
+
+  it.each(['{ data = load() }', 'data = load()', '{ params: { id = load() } }'])('rejects a parameter with a default value: %s', (param) => {
+    const bad = [
+      "import { requirePageOwner } from '@/lib/page-auth';",
+      `export default async function Page(${param}) { await requirePageOwner(); return null; }`,
+    ].join('\n');
+    expect(guardProblem(bad)).toMatch(/default value/);
+  });
+
+  it('accepts a property that only shares the name of the guard', () => {
+    const ok = [
+      "import { requirePageOwner } from '@/lib/page-auth';",
+      'export default async function Page() { await requirePageOwner(); const o = { requirePageOwner: 1 }; return flags.requirePageOwner + o; }',
+    ].join('\n');
+    expect(guardProblem(ok)).toBeNull();
+    expect(guardProblem(ok.replace('Page()', 'Page({ requirePageOwner })'))).toMatch(/again/);
   });
 
   it('rejects a guard that only appears in a comment', () => {
