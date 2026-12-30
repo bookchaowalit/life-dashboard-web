@@ -47,10 +47,16 @@ export default function ShellNav() {
     };
   }, []);
 
-  // Keep the current page visible in a long sidebar.
+  // Keep the current page visible in a long sidebar. Only the panel's own scroll is changed: scrollIntoView would also
+  // move the keyboard's starting point to the menu item, so the first Tab would miss the skip link.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs on every route change on purpose
   useEffect(() => {
-    document.querySelector('.shell-panel [aria-current="page"]')?.scrollIntoView({ block: 'nearest' });
+    const item = document.querySelector('.shell-panel [aria-current="page"]');
+    const panel = item?.closest('.shell-panel');
+    if (!item || !panel) return;
+    const [link, view] = [item.getBoundingClientRect(), panel.getBoundingClientRect()];
+    if (link.top < view.top) panel.scrollTop += link.top - view.top;
+    else if (link.bottom > view.bottom) panel.scrollTop += link.bottom - view.bottom;
   }, [pathname]);
 
   // A new page closes the menu; if the menu was open, focus moves to the new page.
