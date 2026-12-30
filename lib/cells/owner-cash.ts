@@ -166,11 +166,11 @@ export function loadOwnerCash(env: Env, options: OwnerCashOptions = {}): Promise
     // A failing cell throws a CellError naming that cell, which `load` turns into its unavailable state.
     const [revenue, transactions, reconciliations] = await Promise.all([
       // From the start of last month: rows paid out this month can be dated last month, and the fee check needs them.
-      ledger.revenue({ since: monthBounds(previousMonth(month)).start, until: end, limit: 500 }),
+      ledger.allRevenue({ since: monthBounds(previousMonth(month)).start, until: end }),
       new CellClient(resolveCell('transactions', env, overrides)).list('transactions', { scope: BUSINESS_SCOPE }, 'desc'),
       new CellClient(resolveCell('reconciliations', env, overrides)).list('reconciliations', { source_type: 'wallet_export' }, 'desc'),
     ]);
-    return computeOwnerCash({ revenue: revenue.rows, transactions, reconciliations }, month, today, settingsFrom(env));
+    return computeOwnerCash({ revenue, transactions, reconciliations }, month, today, settingsFrom(env));
   });
 }
 
