@@ -111,7 +111,7 @@ function SendForm({ artifact, option, onDone }: { artifact: ArtifactRecord; opti
   const optionalParams = option.optional_params ?? {};
   const ready = option.required_params.every((key) => params[key]?.trim()) && (!needsExtra || extra !== '');
   const setParam = (key: string, value: string) => setParams((current) => ({ ...current, [key]: value }));
-  async function submit(event: React.FormEvent) {
+  async function submit(event: React.SubmitEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);
@@ -411,7 +411,7 @@ function Projects({ initial = null }: { initial?: string | null }) {
   }, []);
   useEffect(load, [load]);
 
-  async function create(event: React.FormEvent) {
+  async function create(event: React.SubmitEvent) {
     event.preventDefault();
     setError(null);
     try {
@@ -510,7 +510,7 @@ function TemplateStart({ onStarted }: { onStarted: (flowId: string, jobId: strin
   const ready = template !== null
     && template.inputs.every((input) => !input.required || (inputs[input.name] ?? '') !== '')
     && Object.entries(template.params).every(([key, info]) => !info.required || (params[key] ?? '').trim() !== '');
-  async function start(event: React.FormEvent) {
+  async function start(event: React.SubmitEvent) {
     event.preventDefault();
     if (!template) return;
     setBusy(true);
@@ -701,7 +701,7 @@ function Flows({ onOpenProject }: { onOpenProject: (id: string) => void }) {
     setStartedJob(null);
   }
 
-  async function start(event: React.FormEvent) {
+  async function start(event: React.SubmitEvent) {
     event.preventDefault();
     setError(null);
     let parsed: unknown;

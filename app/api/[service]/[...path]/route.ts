@@ -6,11 +6,13 @@ import { authorizeOwner, SESSION_COOKIE, serviceAuthorization } from '@/lib/auth
 import { localDemo } from '@/lib/request-guard';
 
 const APP_PORT = 3600;
+// next.config.ts leaves the CSP of this route to this file, so every answer carries the frame ban itself.
+const NO_FRAMES = "frame-ancestors 'none'";
 
 type Context = { params: Promise<{ service: string; path: string[] }> };
 
 function failure(status: number, code: string, message: string) {
-  return NextResponse.json({ error: { code, message } }, { status });
+  return NextResponse.json({ error: { code, message } }, { status, headers: { 'Content-Security-Policy': NO_FRAMES } });
 }
 
 async function forward(request: NextRequest, context: Context): Promise<NextResponse> {
@@ -58,9 +60,10 @@ async function forward(request: NextRequest, context: Context): Promise<NextResp
   const contentType = response.headers.get('content-type') ?? 'application/octet-stream';
   const outgoing: Record<string, string> = {
     'Content-Type': contentType, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': NO_FRAMES,
   };
   if (!contentType.startsWith('application/json')) {
-    outgoing['Content-Security-Policy'] = "default-src 'none'; style-src 'unsafe-inline'";
+    outgoing['Content-Security-Policy'] = `default-src 'none'; style-src 'unsafe-inline'; ${NO_FRAMES}`;
   }
   return new NextResponse(response.body, { status: response.status, headers: outgoing });
 }
