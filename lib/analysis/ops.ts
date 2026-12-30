@@ -68,7 +68,8 @@ const OPEN_STATUS = ['draft', 'in_review', 'retired'];
 export function taskFor(project: Project, item: Artifact, agent: boolean): Body {
   const lines = [`${kindLabel(item.kind)} ${item.key} (ฉบับที่ ${item.content_version}) ของโปรเจกต์ ${project.name}`, '', item.body ?? ''];
   if (item.acceptance) lines.push('', 'Acceptance:', item.acceptance);
-  lines.push('', `Traceability: ${project.slug}/${item.key}`);
+  // platform-analysis-api `analysis-sync` finds the pull request by this line.
+  lines.push('', `Traceability: ${project.slug}/${item.key}`, `Put this line in the pull request description: Traces: ${item.key}`);
   return {
     title: `${item.key} ${item.title}`.slice(0, 300), description: lines.join('\n').slice(0, 15_000), status: 'todo',
     priority: item.priority === 'must' ? 1 : item.priority === 'should' ? 2 : 3, project: project.slug,

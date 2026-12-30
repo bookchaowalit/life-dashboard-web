@@ -122,6 +122,7 @@ describe('POST /api/owner/analysis', () => {
     expect((await act({ op: 'artifact.task', id: 7, agent: true })).status).toBe(400);
     expect(calls.some((c) => c.url.startsWith('https://tasks.example'))).toBe(false);
     expect(taskFor(project, item, false).tags).toEqual(['analysis']);
+    expect(taskFor(project, item, false).description).toContain(`Traces: ${item.key}`);
   });
 
   it('gives a Thai name an address of its own', () => {
