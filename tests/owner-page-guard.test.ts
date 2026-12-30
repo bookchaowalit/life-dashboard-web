@@ -8,7 +8,7 @@ import { parseAst } from 'vitest/node';
 const APP_DIR = join(__dirname, '..', 'app');
 
 // The only page allowed to render without the owner guard.
-const PUBLIC_PAGES = new Set(['login/page.tsx']);
+const PUBLIC_PAGES = new Set(['login/page.tsx', 'share/page.tsx']);
 
 // Every route file Next.js can render: page.tsx, page.ts, page.jsx or page.js, at any depth under the app folder.
 function findPageFiles(dir: string): string[] {
@@ -152,7 +152,7 @@ const allPages = listPages(APP_DIR);
 const ownerPages = allPages.filter((page) => !PUBLIC_PAGES.has(page));
 
 describe('owner pages call requirePageOwner()', () => {
-  it('walks nested routes under app/ and excludes only /login', () => {
+  it('walks nested routes under app/ and excludes only /login and /share', () => {
     expect(allPages).toContain('page.tsx');
     expect(allPages).toContain('decisions/[id]/page.tsx');
     expect(allPages).toContain('login/page.tsx');

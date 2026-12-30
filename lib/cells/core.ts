@@ -11,7 +11,7 @@ export type FetchLike = typeof fetch;
 export type CellErrorCode = 'not_configured' | 'unreachable' | 'unauthorized' | 'not_found' | 'conflict' | 'invalid' | 'busy' | 'incomplete' | 'upstream';
 
 export class CellError extends Error {
-  constructor(readonly code: CellErrorCode, readonly cell: string, readonly status: number | null = null) {
+  constructor(readonly code: CellErrorCode, readonly cell: string, readonly status: number | null = null, readonly reason: string | null = null) {
     super(`${cell}: ${code}`);
     this.name = 'CellError';
   }
@@ -48,6 +48,8 @@ export const CELLS = {
   diary: { id: 'diary', label: 'Diary', urlEnv: 'EMPIRE_DIARY_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
   offers: { id: 'offers', label: 'Offers', urlEnv: 'EMPIRE_OFFERS_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
   opportunities: { id: 'opportunities', label: 'Opportunities', urlEnv: 'EMPIRE_OPPORTUNITIES_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
+  // BA and SA workspaces: requirements, designs and their approvals (2026-12-31).
+  analysis: { id: 'analysis', label: 'Analysis', urlEnv: 'EMPIRE_ANALYSIS_API', tokenEnv: 'EMPIRE_CELL_TOKEN' },
 } as const satisfies Record<string, CellSpec>;
 export type CellId = keyof typeof CELLS;
 
@@ -90,10 +92,19 @@ function classify(status: number): CellErrorCode {
 
 export const DEFAULT_TIMEOUT_MS = 10_000;
 
+/** The error code a cell gave, only when the caller knows it: any other text of a cell stays out of the pages. */
+async function knownReason(response: Response, known: ReadonlySet<string> | undefined): Promise<string | null> {
+  if (!known) return null;
+  try {
+    const code: unknown = (await response.json())?.detail?.error;
+    return typeof code === 'string' && known.has(code) ? code : null;
+  } catch { return null; }
+}
+
 /** One JSON request. Never follows redirects (the bearer token must not leave the cell). */
 export async function cellRequest(
   config: CellConfig, method: string, path: string,
-  options: { params?: Params; body?: unknown; headers?: Record<string, string>; pathPrefix?: string } = {},
+  options: { params?: Params; body?: unknown; headers?: Record<string, string>; pathPrefix?: string; reasons?: ReadonlySet<string> } = {},
 ): Promise<any> {
   const query = options.params?.length ? `?${new URLSearchParams(options.params)}` : '';
   const headers: Record<string, string> = {
@@ -113,7 +124,7 @@ export async function cellRequest(
       ...(options.body !== undefined ? { body: JSON.stringify(options.body) } : {}),
     });
   } catch { throw new CellError('unreachable', config.cell.id); }
-  if (!response.ok) throw new CellError(classify(response.status), config.cell.id, response.status);
+  if (!response.ok) throw new CellError(classify(response.status), config.cell.id, response.status, await knownReason(response, options.reasons));
   if (response.status === 204) return null;
   try { return await response.json(); } catch {
     // A write may answer with an empty body; a read that is not JSON is a proxy page or a cut body.
