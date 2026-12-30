@@ -74,7 +74,7 @@ export default function ConversionRoutes() {
     return Array.from(new Set([...Object.keys(registry.formats), ...Object.keys(registry.effects), ...extensions])).sort();
   }, [registry]);
 
-  async function search(event: React.FormEvent) {
+  async function search(event: React.SubmitEvent) {
     event.preventDefault();
     setBusy(true);
     setError(null);

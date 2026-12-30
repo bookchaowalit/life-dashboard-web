@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { ApiError, getOverview } from './api';
 import type { ExternalApp, Filters, Overview } from './api';
 
@@ -49,7 +49,7 @@ export default function IntegrationsClient() {
 
   function refresh() { setFilters(current => ({ ...current })); }
   function filter(patch: Partial<Filters>) { setFilters(current => ({ ...current, ...patch })); }
-  function search(event: FormEvent) { event.preventDefault(); filter({ q: query.trim() }); }
+  function search(event: SubmitEvent) { event.preventDefault(); filter({ q: query.trim() }); }
   const summary = data?.summary;
   const active = Boolean(filters.q || filters.status || filters.category);
   const sections = data ? [...new Set(data.apps.map(app => app.section))] : [];
