@@ -102,7 +102,7 @@ modules:
     tests:
     - tests/auth.test.ts::performs actual OIDC code exchange with S256 PKCE, state and nonce
     - tests/auth.test.ts::rejects invalid OIDC %s
-    - tests/auth.test.ts::limits session expiry to an hour and rejects expired IdP claims
+    - tests/auth.test.ts::keeps a session for 30 days whatever the ID-token lifetime and rejects expired IdP claims
     status: ใช้งานในโค้ด
   - id: FL-004
     name: ตรวจ session ก่อนเปิดหน้า

@@ -44,7 +44,7 @@ related: 05-srs.md, 06-ux-flows.md, 07-test-uat.md, 12-trd-api-data.md
 |---|---|---|
 | NFR-01 timeout | TC-17 | ผ่าน (unit) |
 | NFR-06 origin แยก | TC-18 | ผ่าน (unit) |
-| NFR-07 session ≤1 ชม. | TC-05 | ผ่าน (unit) |
+| NFR-07 session 30 วัน | TC-05 | ผ่าน (unit) |
 | NFR-09 RSA ≥2048 | TC-11, TC-28 | ผ่าน (unit) |
 | NFR-10 anonymous 401/403 | TC-22, TC-29, TC-30 | ผ่าน (unit); รอ hosted |
 | NFR-12 health ไม่รั่วค่า | TC-14 | ผ่าน (unit) |

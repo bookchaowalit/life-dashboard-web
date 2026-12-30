@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { generateKeyPairSync } from 'node:crypto';
 import { exportJWK, exportPKCS8, generateKeyPair, jwtVerify, SignJWT, EncryptJWT } from 'jose';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { authReadiness, createOwnerSession, readOwnerSession, serviceAuthorization, startLogin, finishLogin, SESSION_COOKIE } from '../lib/auth';
+import { authReadiness, createOwnerSession, readOwnerSession, SESSION_SECONDS, serviceAuthorization, startLogin, finishLogin, SESSION_COOKIE } from '../lib/auth';
 import { guardRequest } from '../lib/request-guard';
 import { GET as proxyGET, POST as proxyPOST } from '../app/api/[service]/[...path]/route';
 import { login as loginRoute, callback as callbackRoute, logout as logoutRoute, session as sessionRoute } from '../lib/auth-routes';
@@ -76,7 +76,7 @@ describe('owner OIDC and encrypted sessions', () => {
     expect(started.url.searchParams.get('scope')).toBe('openid');
     expect(started.url.searchParams.get('code_challenge_method')).toBe('S256');
     const result = await finishLogin(started.callback, started.transaction, ORIGIN, env);
-    expect(result.maxAge).toBeLessThanOrEqual(300);
+    expect(result.maxAge).toBe(SESSION_SECONDS);
     expect(tokenBody!.get('code_verifier')).toBeTruthy();
     expect(await readOwnerSession(result.value, ORIGIN, env)).toMatchObject({ sub: owner, tenant_id: 'owner' });
     expect(result.value).not.toContain('test-provider-token');
@@ -99,7 +99,7 @@ describe('owner OIDC and encrypted sessions', () => {
     expect(await readOwnerSession(`${value}x`, ORIGIN, env)).toBeNull();
     expect(await readOwnerSession(value, 'https://other.example', env)).toBeNull();
     expect(await readOwnerSession(value, ORIGIN, { ...env, SOLO_WEB_OWNER_SUBJECTS: '[]' })).toBeNull();
-    vi.useFakeTimers(); vi.setSystemTime(Date.now() + 21_000);
+    vi.useFakeTimers(); vi.setSystemTime(Date.now() + (SESSION_SECONDS + 1) * 1000);
     expect(await readOwnerSession(value, ORIGIN, env)).toBeNull();
     vi.useRealTimers();
   });
@@ -108,8 +108,13 @@ describe('owner OIDC and encrypted sessions', () => {
       .setIssuer(ORIGIN).setAudience('solo-web-session').setExpirationTime(now() + 60).encrypt(Buffer.alloc(32, 7));
     expect(await readOwnerSession(wrong, ORIGIN, env)).toBeNull();
   });
-  it('limits session expiry to an hour and rejects expired IdP claims', async () => {
-    expect((await createOwnerSession(owner, now() + 7200, ORIGIN, env)).maxAge).toBeLessThanOrEqual(3600);
+  it('keeps a session for 30 days whatever the ID-token lifetime and rejects expired IdP claims', async () => {
+    expect(SESSION_SECONDS).toBe(2_592_000);
+    const { value, maxAge } = await createOwnerSession(owner, now() + 20, ORIGIN, env);
+    expect(maxAge).toBe(SESSION_SECONDS);
+    vi.useFakeTimers(); vi.setSystemTime(Date.now() + (SESSION_SECONDS - 60) * 1000);
+    expect(await readOwnerSession(value, ORIGIN, env)).toMatchObject({ sub: owner });
+    vi.useRealTimers();
     await expect(createOwnerSession(owner, now() - 1, ORIGIN, env)).rejects.toThrow();
   });
 });

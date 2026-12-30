@@ -2,7 +2,7 @@ import { NextRequest } from 'next/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { GET as sessionGET } from '../app/api/auth/session/route';
-import { SESSION_COOKIE, createOwnerSession } from '../lib/auth';
+import { SESSION_COOKIE, SESSION_SECONDS, createOwnerSession } from '../lib/auth';
 
 // FL-005 (GET /api/auth/session) and FL-014 (the old /today link). All values are made up.
 const ORIGIN = 'https://solo.example';
@@ -49,7 +49,7 @@ describe('FL-005 session status', () => {
   it('answers 401 once the session has expired', async () => {
     const { value } = await createOwnerSession(owner, now() + 30, ORIGIN, env);
     expect((await ask(withCookie(value))).status).toBe(200);
-    vi.useFakeTimers({ now: Date.now() + 31_000, toFake: ['Date'] });
+    vi.useFakeTimers({ now: Date.now() + (SESSION_SECONDS + 1) * 1000, toFake: ['Date'] });
     expect((await ask(withCookie(value))).status).toBe(401);
   });
 

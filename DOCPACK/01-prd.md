@@ -118,7 +118,7 @@ flowchart LR
 | A-1 | สมมติฐาน | มีผู้ใช้เดียว (owner tenant) | หากเพิ่มผู้ใช้ต้องออกแบบ multi-tenant/object policy ก่อน |
 | A-2 | สมมติฐาน | Google OIDC เป็น IdP ของ staging | ยืนยัน client reference ใน secret store |
 | R-1 | ความเสี่ยง | Vercel Hobby จำกัด personal/noncommercial | ใช้ Pro ก่อนใช้งานเชิงพาณิชย์จริง |
-| R-2 | ความเสี่ยง | cookie session ที่ถูกขโมยใช้ได้จนหมดอายุ (≤1 ชม.) เพราะไม่มี revocation store | หมุน `SOLO_WEB_SESSION_KEY` หรือถอด subject |
+| R-2 | ความเสี่ยง | cookie session ที่ถูกขโมยใช้ได้จนหมดอายุ (≤30 วัน) เพราะไม่มี revocation store | หมุน `SOLO_WEB_SESSION_KEY` หรือถอด subject |
 | R-3 | ความเสี่ยง | metadata (เช่นชื่อ/เส้นทางเอกสารใน knowledge) ยังไม่ผ่าน publication review | ห้ามอัปโหลดจน owner review อนุมัติ |
 | R-4 | ความเสี่ยง | Railway region ที่ staged คือ `us-west2` ไม่ใช่ Singapore ตามที่ต้องการ | ทดสอบ latency/เลือก region ก่อน acceptance |
 | R-5 | ความเสี่ยง | release context ปัจจุบัน `includes_uncommitted_changes=true` | export ใหม่จาก revision ที่ commit แล้วก่อน deploy |
