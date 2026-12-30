@@ -23,11 +23,22 @@ for (const viewport of [{ width: 375, height: 812 }, { width: 768, height: 1024 
     const control = page.locator('main :focus');
     await expect(control).toHaveCount(1);
     await expect(control).toBeInViewport();
-    const navBottom = await page.getByRole('navigation', { name: 'เมนูหลัก' })
-      .evaluate((nav) => nav.getBoundingClientRect().bottom);
-    expect(await control.evaluate((node) => node.getBoundingClientRect().top)).toBeGreaterThanOrEqual(navBottom - 1);
+    // The control must not sit under the navigation: below the top bar, or beside the sidebar.
+    const nav = await page.getByRole('navigation', { name: 'เมนูหลัก' }).evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return { bottom: r.bottom, right: r.right, sidebar: r.height > window.innerHeight * 0.8 };
+    });
+    const box = await control.evaluate((node) => { const r = node.getBoundingClientRect(); return { top: r.top, left: r.left }; });
+    if (nav.sidebar) expect(box.left).toBeGreaterThanOrEqual(nav.right - 1);
+    else expect(box.top).toBeGreaterThanOrEqual(nav.bottom - 1);
 
-    await page.getByRole('navigation', { name: 'เมนูหลัก' }).getByRole('link', { name: 'เป้าหมาย', exact: true }).click();
+    const menu = page.getByRole('navigation', { name: 'เมนูหลัก' });
+    const toggle = menu.getByRole('button', { name: 'เมนู', exact: true });
+    if (await toggle.isVisible()) {
+      await toggle.click();
+      await expect(menu.getByRole('button', { name: 'ปิดเมนู', exact: true })).toHaveAttribute('aria-expanded', 'true');
+    }
+    await menu.getByRole('link', { name: 'เป้าหมาย', exact: true }).click();
     await expect(page).toHaveTitle('เป้าหมาย · Solo Empire');
     await expect(page.locator('next-route-announcer [role="alert"]')).toContainText('เป้าหมาย');
   });

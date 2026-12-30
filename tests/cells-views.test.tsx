@@ -46,6 +46,13 @@ describe('unavailable states', () => {
     expect(html).not.toMatch(/hunter2|tok-secret/);
   });
 
+  it('a cell that is asked too often says to wait, not that it is broken', async () => {
+    const fetch = (async () => Response.json({ error: 'rate limit exceeded' }, { status: 429 })) as unknown as FetchLike;
+    const result = await loadTasks(env, { fetch, now: NOW });
+    expect(result).toMatchObject({ ok: false, code: 'busy' });
+    expect(renderToStaticMarkup(<Gate result={result}>{() => null}</Gate>)).toContain('รอ 1 นาทีแล้วลองใหม่');
+  });
+
   it('an unreachable cell is reported, not thrown', async () => {
     const fetch = (async () => { throw new TypeError('down'); }) as unknown as FetchLike;
     expect(await loadHabits(env, { fetch, now: NOW })).toMatchObject({ ok: false, code: 'unreachable' });

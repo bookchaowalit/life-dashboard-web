@@ -9,6 +9,7 @@
 | เป้าหมาย | `/goals` | `EMPIRE_GOALS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | นิสัย | `/habits` | `EMPIRE_HABITS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | การตัดสินใจ | `/decisions`, `/decisions/<id>` | `EMPIRE_DECISIONS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
+| ภาพรวมชีวิต | `/life` | goals, tasks, habits, operating, time (`lib/cells/life-overview.ts`; หมวดอยู่ที่ `lib/life/areas.ts`) | ไม่มี |
 | โปรเจกต์ | `/projects` | `EMPIRE_PROJECTS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | รอบทำงาน | `/operating` | `EMPIRE_OPERATING_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | บทบาทและทักษะ | `/roles` | `EMPIRE_ROLES_SKILLS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
@@ -22,6 +23,9 @@
 | รายได้ | `/revenue` | `EMPIRE_CRM_LEDGER_API` + `EMPIRE_CRM_LEDGER_TOKEN` | ไม่มี |
 | ลูกค้า (CRM) | `/crm` | `EMPIRE_CRM_LEDGER_API` + `EMPIRE_CRM_LEDGER_TOKEN` (ภาพรวม `GET /api/v1/crm`) | ไม่มี |
 | งานผลิต | `/production` | `PRODUCTION_HUB_API_ORIGIN` | `http://127.0.0.1:3460` |
+| ผลงานตามเทคโนโลยี | `/technology` | `KNOWLEDGE_API_ORIGIN` (เอกสาร `registries/technology-portfolio.json` ในคลังเอกสารส่วนตัว) | `http://127.0.0.1:3430` |
+| ความเชี่ยวชาญ | `/learn/expertise` (บทเรียน `/<lesson>`, แบบทดสอบ `/<lesson>/quiz`) | `KNOWLEDGE_API_ORIGIN` (`learning/expertise/` และ `quiz/expertise-*.json` ในคลังเอกสารส่วนตัว); ผลฝึกเก็บที่ `EMPIRE_LEARNING_API` | `http://127.0.0.1:3430` |
+| มหาวิทยาลัยส่วนตัว | `/learn/university` (รายวิชา `/<course>`, แบบทดสอบ `/<course>/quiz`, ห้องทดลอง `/labs/<lab>`, งานวิจัย `/research`) | `KNOWLEDGE_API_ORIGIN` (`learning/university/` ในคลังเอกสารส่วนตัว สร้างด้วย `university.py` ของ hub); ความคืบหน้าเก็บที่ `EMPIRE_LEARNING_API` | `http://127.0.0.1:3430` |
 | คลังความรู้ | `/knowledge` | `KNOWLEDGE_API_ORIGIN` | `http://127.0.0.1:3430` |
 | คลาวด์ | `/cloud` | `CLOUD_API_ORIGIN` | `http://127.0.0.1:3440` |
 | AI Usage | `/ai-usage` | `AI_USAGE_API_ORIGIN` | `http://127.0.0.1:3520` |
@@ -64,8 +68,13 @@ Action เขียน (POST, ผ่าน Host/Origin/`application/json` guard 
 
 - `POST /api/owner/tasks/status` `{number, status}`: `done` เรียก `/complete` ส่วนสถานะอื่นเป็น PATCH
 - `POST /api/owner/habits/log` `{habit_id, completed}`: บันทึกหรือยกเลิกของ "วันนี้" (เซิร์ฟเวอร์เลือกวันที่ตามเวลา Asia/Bangkok เอง)
+- `POST /api/owner/learning/expertise` `{slug, bank, answers}`: ตรวจแบบทดสอบทั้งชุดที่เซิร์ฟเวอร์ ส่งเฉลยกลับเมื่อผ่านเท่านั้น
+  และเก็บเป็นผลฝึกใน learning cell (`provider` `expertise-practice`) ผลนี้ไม่เปลี่ยนระดับความสามารถ ระดับมาจาก `status.json` เท่านั้น
+- `POST /api/owner/learning/university` `{course, state, explained, practised, link}`: เริ่ม จบ หรือเปิดรายวิชาใหม่ (`provider` `university`)
+  จบได้เมื่อครบสามข้อของหลักสูตร ผลนี้เป็นบันทึกการเรียน ไม่ใช่หลักฐานความสามารถ
+- `POST /api/owner/learning/university/quiz` `{slug, bank, answers}`: ตรวจแบบทดสอบของรายวิชา เก็บเป็นผลฝึก (`provider` `university-practice`)
 
-ทั้งสองเป็น idempotent โดยธรรมชาติ (ตั้งสถานะ/ upsert log รายวัน); Tasks API ยังไม่รองรับ `expected_version`
+สองรายการแรกเป็น idempotent โดยธรรมชาติ (ตั้งสถานะ/ upsert log รายวัน); Tasks API ยังไม่รองรับ `expected_version`
 หน้า decisions เป็นอ่านอย่างเดียว และซ่อนข้อความของรายการ `privacy_class=sensitive`
 
 ## เปิดใช้งาน

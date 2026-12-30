@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 import { rowsWithKeys } from '@/lib/row-keys';
 import { ApiError, getOverview } from './api';
 import type { Account, Count, Filters, Group, Overview } from './api';
@@ -67,7 +67,7 @@ export default function AccountsClient() {
 
   function refresh() { setFilters(current => ({ ...current })); }
   function filter(patch: Partial<Filters>) { setFilters(current => ({ ...current, ...patch })); }
-  function search(event: FormEvent) { event.preventDefault(); filter({ q: query.trim() }); }
+  function search(event: SubmitEvent) { event.preventDefault(); filter({ q: query.trim() }); }
   const active = Boolean(filters.q || filters.status || filters.platform || filters.kind);
   const summary = data?.summary;
 
