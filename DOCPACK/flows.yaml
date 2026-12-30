@@ -84,7 +84,7 @@ modules:
     - subject ไม่อยู่ในรายชื่อ → ถูกปฏิเสธ และเขียน log เตือน solo-web.owner_not_allowed
     - claim ของ IdP หมดอายุ → ถูกปฏิเสธ
     details:
-    - cookie __Host-solo-session อายุไม่เกิน 3600 วินาทีหรือเท่าที่ IdP กำหนด
+    - cookie __Host-solo-session อายุ 30 วันนับจาก login
     - รายชื่อเจ้าของมาจาก SOLO_WEB_OWNER_SUBJECTS
     - cookie ธุรกรรมถูกลบทุกกรณี
     rules:
