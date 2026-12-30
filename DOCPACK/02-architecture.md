@@ -82,7 +82,7 @@ Solo Web ไม่มี data store ฝั่ง server ข้อมูลฝั
 | ที่เก็บ | ข้อมูล | อายุ |
 |---|---|---|
 | Cookie `__Host-solo-oidc` | JWE ของ PKCE verifier/state/nonce | 10 นาที |
-| Cookie `__Host-solo-session` | JWE ของ `sub`, `tenant_id=owner` | ≤1 ชม. และ ≤ ID-token `exp` |
+| Cookie `__Host-solo-session` | JWE ของ `sub`, `tenant_id=owner` | 30 วันนับจาก login |
 | `localStorage` (module AI Usage) | ID เหตุการณ์แจ้งเตือน + เวลารีเซ็ต | หมดอายุหลังรีเซ็ต |
 | หน่วยความจำหน้า (module accounts/integrations/saas/knowledge) | access token ที่ผู้ใช้กรอกเอง (โหมด local) | จนปิด/ล้างหน้า |
 

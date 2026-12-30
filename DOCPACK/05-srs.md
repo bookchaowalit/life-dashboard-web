@@ -46,7 +46,7 @@ related: 01-prd.md, 06-ux-flows.md, 07-test-uat.md, 08-rtm.md, 12-trd-api-data.m
 |---|---|---|---|---|---|
 | FR-01 | ระบบต้อง login ด้วย OIDC authorization code + PKCE S256 + state + nonce และตรวจ ID token (signature/issuer/audience/time/nonce) | UC-01 | Must | 1 | สร้างแล้ว |
 | FR-02 | ระบบต้องอนุญาตเฉพาะ `sub` ใน `SOLO_WEB_OWNER_SUBJECTS` และกำหนด `tenant_id=owner` | UC-01, UC-02 | Must | 1 | สร้างแล้ว |
-| FR-03 | session ต้องเป็น JWE ใน cookie `__Host-solo-session` อายุ ≤1 ชม. และ ≤ ID-token `exp`; ไม่เก็บ provider token | UC-01 | Must | 1 | สร้างแล้ว |
+| FR-03 | session ต้องเป็น JWE ใน cookie `__Host-solo-session` อายุ 30 วันนับจาก login; ไม่เก็บ provider token | UC-01 | Must | 1 | สร้างแล้ว |
 | FR-04 | logout ต้องรับเฉพาะ POST ที่ Origin ตรงและลบ cookie | UC-03 | Must | 1 | สร้างแล้ว |
 | FR-05 | ทุกหน้า module ต้องตรวจ owner session ฝั่ง server ก่อน render มิฉะนั้น redirect `/login` | UC-02 | Must | 1 | สร้างแล้ว |
 | FR-06 | หน้าแรกและเมนูต้องแสดงทุก module จาก `lib/modules.ts`; module ที่ยังไม่ย้ายเปิดแอปเดิมในแท็บใหม่ | UC-04 | Must | 1 | สร้างแล้ว |

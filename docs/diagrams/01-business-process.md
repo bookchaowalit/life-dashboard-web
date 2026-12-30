@@ -12,7 +12,7 @@ flowchart TD
   LOGIN --> IDP["Google OIDC"]
   IDP --> CB["GET /api/auth/callback: verify ID token, owner sub allowlist"]
   CB -->|denied| LOGINPAGE["redirect /login?error=denied"]
-  CB -->|ok| SESSION["JWE session cookie, max 1 h"]
+  CB -->|ok| SESSION["JWE session cookie, 30 days"]
   SESSION --> GUARD{"Host/Origin guard and requirePageOwner"}
   GUARD -->|"no session, page request"| LOGINPAGE2["redirect /login"]
   GUARD -->|"no session, BFF or owner-write API"| API401["401 authentication_required JSON"]
@@ -41,7 +41,7 @@ flowchart TD
   OWNER["Owner browser"] --> LOGIN["OIDC login: PKCE S256 + state + nonce"]
   LOGIN --> IDP["Google OIDC"]
   IDP --> CB["callback: verify ID token, owner sub allowlist"]
-  CB --> SESSION["JWE session cookie, max 1 h"]
+  CB --> SESSION["JWE session cookie, 30 days"]
   SESSION --> GUARD{"Host/Origin guard and requirePageOwner"}
   GUARD --> ROUTE{"request type"}
   ROUTE -->|"owner pages"| LOADERS["server loaders lib/cells/*"]

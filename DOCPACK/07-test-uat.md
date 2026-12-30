@@ -40,7 +40,7 @@ related: 03-nfr-security.md, 04-runbook.md, 05-srs.md, 08-rtm.md
 | TC-02 | OIDC code exchange จริงด้วย PKCE S256 | ได้ session cookie | FR-01, FR-03 | `auth.test.ts` "performs actual OIDC code exchange with S256 PKCE…" — ผ่าน |
 | TC-03 | transaction/state ขาดหรือผิด | ปฏิเสธ | FR-01 | `auth.test.ts` "rejects missing…" — ผ่าน |
 | TC-04 | session ของ tenant อื่น | ปฏิเสธ | FR-02 | `auth.test.ts` "rejects an encrypted session for another tenant" — ผ่าน |
-| TC-05 | อายุ session | ≤1 ชม., ปฏิเสธ IdP claim ที่หมดอายุ | FR-03, NFR-07 | `auth.test.ts` "limits session expiry to an hour…" — ผ่าน |
+| TC-05 | อายุ session | 30 วัน, ปฏิเสธ IdP claim ที่หมดอายุ | FR-03, NFR-07 | `auth.test.ts` "keeps a session for 30 days…" — ผ่าน |
 | TC-06 | preview origin และ write Origin | เชื่อเฉพาะ origin ที่ระบุ, write ต้องมี HTTPS Origin ตรง | FR-08 | `auth.test.ts` "only trusts explicit preview origins…" — ผ่าน |
 | TC-07 | Host ตรงแม้ request URL เป็น loopback ภายใน | ใช้ origin จาก config | FR-08 | `auth.test.ts` "uses exact configured Host…" — ผ่าน |
 | TC-08 | แทน credential ผู้เรียกด้วย service JWT | ไม่ส่งต่อ caller token | FR-09 | `auth.test.ts` "replaces caller credentials with per-owner service authorization" — ผ่าน |

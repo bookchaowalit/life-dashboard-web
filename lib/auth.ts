@@ -7,6 +7,8 @@ type Env = Record<string, string | undefined>;
 export const SESSION_COOKIE = '__Host-solo-session';
 export const TRANSACTION_COOKIE = '__Host-solo-oidc';
 export const cookieOptions = { httpOnly: true, secure: true, sameSite: 'lax' as const, path: '/' };
+/** How long a sign-in lasts (owner decision 2026-12-30). Fixed from sign-in, not extended by use. */
+export const SESSION_SECONDS = 30 * 24 * 60 * 60;
 export interface OwnerSession { sub: string; tenant_id: 'owner'; exp: number }
 
 function subjects(env: Env): string[] {
@@ -64,8 +66,9 @@ export async function createOwnerSession(sub: string, idpExpiration: number, ori
     throw new Error('owner_not_allowed');
   }
   const now = Math.floor(Date.now() / 1000);
-  const expires = Math.min(idpExpiration, now + 3600);
-  if (!Number.isSafeInteger(expires) || expires <= now) throw new Error('session_expired');
+  // The ID token must still be valid at sign-in; its short lifetime does not limit our own session.
+  if (!Number.isSafeInteger(idpExpiration) || idpExpiration <= now) throw new Error('session_expired');
+  const expires = now + SESSION_SECONDS;
   const value = await seal({ sub, tenant_id: 'owner' }, 'solo-web-session', origin, expires, env);
   return { value, maxAge: expires - now };
 }

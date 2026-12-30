@@ -21,7 +21,7 @@ related: 02-architecture.md, 04-runbook.md, 07-test-uat.md, 12-trd-api-data.md
 | NFR-04 | Availability | uptime ต่อเดือน | **[ต้องยืนยัน]** ไม่มี SLA; APIs replica เดียว, `restartPolicyType=ON_FAILURE` max 3 | `railway.toml` | ยังไม่กำหนด |
 | NFR-05 | Availability | module หนึ่งล่มไม่ทำให้ module อื่นล่ม | proxy ตอบ `503 backend_unavailable` เฉพาะ service นั้น | `route.ts` | สร้างแล้ว (hosted ยังไม่ทดสอบ) |
 | NFR-06 | Scalability | backend แยก origin ต่อ module | ทุก backend มี `*_ORIGIN` ของตนเอง | test `gives every module its own origin variable` | สร้างแล้ว |
-| NFR-07 | Security | อายุ session | ≤3600 วินาที และ ≤ ID-token `exp` | `createOwnerSession`, test `limits session expiry to an hour` | สร้างแล้ว |
+| NFR-07 | Security | อายุ session | 30 วันนับจาก login (เจ้าของตัดสินใจ 2026-12-30) | `createOwnerSession`, test `keeps a session for 30 days` | สร้างแล้ว |
 | NFR-08 | Security | อายุ service JWT | `exp ≤ iat+120` และไม่เกิน session; API leeway 5 วินาที | `serviceAuthorization`, contracts `.v1` | สร้างแล้ว |
 | NFR-09 | Security | RSA signing key | PKCS8 RSA ≥2048 bits, RS256 | `serviceSigningKey`, test `never reports ready ... below 2048 bits` | สร้างแล้ว |
 | NFR-10 | Security | anonymous access | anonymous read ผ่าน BFF และตรง API ได้ 401/403 เท่านั้น | `staging-smoke.mjs` (8 จาก 13 checks) | รอ hosted run |

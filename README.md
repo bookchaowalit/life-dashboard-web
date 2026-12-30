@@ -144,7 +144,7 @@ production ไม่มี loopback/default-origin fallback; metadata จำก�
 `/login` เป็นหน้าสาธารณะ ภาษาไทย; `/api/auth/login` ใช้ authorization code + S256 PKCE + state + nonce
 `openid-client` ตรวจ ID-token issuer/audience/time/nonce พร้อม signature verification ผ่าน `enableNonRepudiationChecks`
 cookie transaction และ session เป็น JWE (`dir`/`A256GCM`) แบบ `__Host-`, Secure, HttpOnly, SameSite=Lax, Path=/
-transaction อายุ 10 นาที; session อายุไม่เกิน 1 ชั่วโมงและไม่เกิน ID-token expiration โดยไม่เก็บ provider/access/refresh token
+transaction อายุ 10 นาที; session อายุ 30 วันนับจาก login (ไม่ต่ออายุตามการใช้งาน; ID token ต้องยังไม่หมดอายุตอน login) โดยไม่เก็บ provider/access/refresh token
 server ตรวจ session ก่อน render หน้า module; `/api/auth/session` แสดงเฉพาะ authenticated boolean
 
 logout รับ POST ที่ Origin ตรงกันและลบ cookies การเพิกถอนทุก session ทำได้ด้วยการหมุน session key หรือถอด subject จาก allowlist
