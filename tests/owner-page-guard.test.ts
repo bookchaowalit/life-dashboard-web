@@ -50,11 +50,13 @@ function countIdentifier(node: unknown, name: string): number {
   return Object.values(node).reduce<number>((sum, child) => sum + countIdentifier(child, name), self);
 }
 
-// True when a parameter has a default value (`{ data = load() }`): it runs before the first statement of the body.
-function hasDefault(node: unknown): boolean {
+// True when a parameter holds code of its own, a default value (`{ data = load() }`) or a computed key
+// (`{ [load()]: data }`): it runs before the first statement of the body.
+function runsCode(node: unknown): boolean {
   if (typeof node !== 'object' || node === null) return false;
   if ('type' in node && node.type === 'AssignmentPattern') return true;
-  return Object.values(node).some(hasDefault);
+  if ('computed' in node && node.computed === true) return true;
+  return Object.values(node).some(runsCode);
 }
 
 // True for exactly `await requirePageOwner();`: nothing chained to the call, assigned or combined.
@@ -107,7 +109,7 @@ function guardProblem(source: string, file = 'page.tsx'): string | null {
   if (page.type !== 'FunctionDeclaration' || page.generator) {
     return 'has a default export that is not a function declaration';
   }
-  if (hasDefault(page.params)) return 'has a parameter with a default value, which runs before the guard';
+  if (runsCode(page.params)) return 'has a parameter with a default value or computed key, which runs before the guard';
   if (!isGuardStatement(page.body?.body[0])) {
     return 'does not start its default export with the statement `await requirePageOwner();`';
   }
@@ -185,7 +187,7 @@ describe('checker on fixture directories', () => {
     expect(message).toContain('app/nested/deep/page.tsx');
   });
 
-  it.each(['{ data = load() }', 'data = load()', '{ params: { id = load() } }'])('rejects a parameter with a default value: %s', (param) => {
+  it.each(['{ data = load() }', 'data = load()', '{ params: { id = load() } }', '{ [load()]: data }'])('rejects a parameter that runs code: %s', (param) => {
     const bad = [
       "import { requirePageOwner } from '@/lib/page-auth';",
       `export default async function Page(${param}) { await requirePageOwner(); return null; }`,
