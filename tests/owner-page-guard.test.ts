@@ -59,10 +59,21 @@ function runsCode(node: unknown): boolean {
   return Object.values(node).some(runsCode);
 }
 
-// True for exactly `await requirePageOwner();`: nothing chained to the call, assigned or combined.
+// The expression a guard statement evaluates: the statement itself, or the value of `const name = <value>;`
+// when that is all the statement declares.
+function guardExpression(node: Statement | undefined) {
+  if (node?.type === 'ExpressionStatement') return node.expression;
+  if (node?.type !== 'VariableDeclaration' || node.kind !== 'const' || node.declarations.length !== 1) return null;
+  const [only] = node.declarations;
+  return only.id.type === 'Identifier' ? only.init : null;
+}
+
+// True for exactly `await requirePageOwner();` or `const session = await requirePageOwner();`: nothing chained to
+// the call or combined with it.
 function isGuardStatement(node: Statement | undefined): boolean {
-  if (node?.type !== 'ExpressionStatement' || node.expression.type !== 'AwaitExpression') return false;
-  const call = node.expression.argument;
+  const awaited = guardExpression(node);
+  if (awaited?.type !== 'AwaitExpression') return false;
+  const call = awaited.argument;
   return (
     call.type === 'CallExpression' &&
     call.callee.type === 'Identifier' &&
@@ -92,7 +103,7 @@ function isStaticRedirect(program: Program): boolean {
 }
 
 // Rule: the file imports requirePageOwner from @/lib/page-auth, and the first statement of its
-// default export is exactly `await requirePageOwner();`. Being first, nothing can read data, return
+// default export is exactly `await requirePageOwner();`, alone or kept in one const. Being first, nothing can read data, return
 // or throw before it; being exact, its redirect cannot be caught or made conditional. The default
 // export must be a function declaration, so its body can be read here.
 // Returns a problem description, or null when the page satisfies the rule.
@@ -202,6 +213,26 @@ describe('checker on fixture directories', () => {
     ].join('\n');
     expect(guardProblem(ok)).toBeNull();
     expect(guardProblem(ok.replace('Page()', 'Page({ requirePageOwner })'))).toMatch(/again/);
+  });
+
+  it('accepts a page that keeps the session in one const, and nothing looser', () => {
+    const page = (first: string) =>
+      [
+        "import { requirePageOwner } from '@/lib/page-auth';",
+        `export default async function Page() { ${first} return null; }`,
+      ].join('\n');
+    expect(guardProblem(page('const session = await requirePageOwner();'))).toBeNull();
+    for (const first of [
+      'let session = await requirePageOwner();',
+      'const session = requirePageOwner();',
+      'const session = await requirePageOwner().catch(() => null);',
+      'const session = await requirePageOwner() ?? load();',
+      'const data = await load(), session = await requirePageOwner();',
+      'const session = await requirePageOwner(), data = await load();',
+      'const { id = load() } = await requirePageOwner();',
+    ]) {
+      expect(guardProblem(page(first)), first).toMatch(/does not start/);
+    }
   });
 
   it('rejects a guard that only appears in a comment', () => {
