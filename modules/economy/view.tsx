@@ -112,7 +112,7 @@ function Overview({ economy }: { economy: Economy }) {
       </Section>
       <Section title="ตัวเลขที่เปลี่ยนผิดปกติ" lead="เทียบกับการเปลี่ยนของตัวเองในอดีต ไม่ใช่แค่เพิ่มหรือลด"><Changes snapshot={snapshot} most={6} /></Section>
       {scores && (
-        <Section title="ธุรกิจของเราที่ควรทำก่อน" lead="คะแนนรวมความพร้อมของเรากับทิศของตลาด">
+        <Section title="ธุรกิจของเราที่ควรทำก่อน" lead="คะแนนรวมศักยภาพที่ประเมินไว้กับทิศของตลาด">
           <ol className="eco-rank">
             {scores.divisions.slice(0, 5).map((d) => <li key={d.id}><a href={hrefFor('business', { d: d.id })}><b>{d.name_th}</b></a><Wind division={d} /><span className="num">{d.score}</span></li>)}
           </ol>
