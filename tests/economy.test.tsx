@@ -114,6 +114,16 @@ describe('economy page', () => {
     for (const text of ['ธุรกิจตัวอย่างหนึ่ง', 'ลมหนุน', 'เราประเมินเอง', 'INC-00', 'ตัวเลขตลาดเป็นของประเทศตัวอย่าง', 'คิดเมื่อ', '40%', 'ของช่องทางเอง 1 ตัวเลข']) expect(html).toContain(text);
     expect(show({ v: 'business' }, { snapshot, scores: null })).toContain('ยังไม่มีคะแนน');
   });
+  it('shows what came of the figures: the question, the answer, the task and its document', () => {
+    for (const text of ['คุณเลือก: คำตอบตัวอย่าง', 'งาน #7', 'work/results/t7.md']) expect(show({ v: 'business', d: 'three' })).toContain(text);
+    const open = show({ v: 'business', d: 'two' });
+    for (const text of ['href="/decisions"', 'งานถัดไปรอคิว']) expect(open).toContain(text);
+    expect(show({ v: 'business', d: 'one' })).toContain('ยังไม่มีคำถามหรืองาน');
+    const { loop, ...before } = opportunities;
+    expect(Object.keys(loop)).toHaveLength(2);
+    expect(parseScores(JSON.stringify(before)).loop).toBeUndefined();
+    expect(() => parseScores(JSON.stringify({ ...before, loop: { one: { task: { number: 'x', day: '2026-12-30', doc: '' } } } }))).toThrow('unexpected document');
+  });
 });
 
 describe('loading from the private document store', () => {

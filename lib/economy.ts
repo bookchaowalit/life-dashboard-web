@@ -65,7 +65,13 @@ export interface Division {
   next?: { who?: string; do?: string; by?: string } | null; channels: Channel[];
 }
 export interface Channel { code: string; name: string; level: string; own_signals: boolean; outside: number | null; wind: Division['wind']; confidence: number; signals: unknown[] }
-export interface Scores { schema: string; snapshot_at: string; checked_at?: string; outside_share: number; note: string; divisions: Division[] }
+/** What came of a business's figures: the question to the owner, the answer, the task and its document. */
+export interface Loop {
+  question?: { day: string; effect: string; choice: string }; task?: { number: number; day: string; doc: string }; waiting?: boolean;
+}
+export interface Scores {
+  schema: string; snapshot_at: string; checked_at?: string; outside_share: number; note: string; divisions: Division[]; loop?: Record<string, Loop>;
+}
 export interface Economy { snapshot: Snapshot; scores: Scores | null }
 
 const texts = (...values: unknown[]) => values.every((v) => typeof v === 'string');
@@ -109,7 +115,10 @@ export function parseScores(text: string): Scores {
     && d.divisions.every((v) => v && texts(v.id, v.name_th, v.wind) && numbers(v.score, v.rank, v.confidence) && maybe(v.own, v.outside)
       && v.wind in WIND && lists(v.measures, v.helps, v.hurts, v.cases, v.channels) && v.measures.every((m) => m && texts(m.id, m.name, m.status) && maybe(m.score) && lists(m.signals) && m.signals.every((s) => s && texts(s.series, s.period)))
       && v.channels.every((c) => c && texts(c.code, c.name) && c.wind in WIND && maybe(c.outside) && numbers(c.confidence) && lists(c.signals)));
-  if (!whole) throw new Error('unexpected document');
+  const loops = d?.loop === undefined || (typeof d.loop === 'object' && d.loop !== null && Object.values(d.loop).every((l) => l
+    && (!l.question || (isDay(l.question.day) && texts(l.question.effect, l.question.choice)))
+    && (!l.task || (isDay(l.task.day) && Number.isInteger(l.task.number) && texts(l.task.doc)))));
+  if (!whole || !loops) throw new Error('unexpected document');
   return d;
 }
 
