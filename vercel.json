@@ -13,7 +13,9 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "autopilot/*": false
+      "**": false,
+      "main": true,
+      "preview/**": true
     }
   }
 }
