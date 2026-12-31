@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 
 import {
-  amount, changeText, checkedAt, type Division, type Economy, hrefFor, isStale, LEVELS, type Level, periodText, type Pick, type Series, type Snapshot,
+  amount, changeText, checkedAt, type Division, type Economy, hrefFor, isStale, LEVELS, type Level, type Loop, periodText, type Pick, type Series, type Snapshot,
   signed, STATUS, VERDICT, VIEWS, type View, WIND,
 } from '@/lib/economy';
 import { Heatmap, LineChart, NetworkGraph, resultText, SankeyChart, Spark, Table, Treemap } from './charts';
@@ -243,6 +243,29 @@ function Figures({ snapshot, at }: { snapshot: Snapshot; at: Pick }) {
 
 const Wind = ({ division }: { division: { wind: Division['wind'] } }) => <span className={`eco-wind w-${division.wind}`}>{`${WIND[division.wind].mark} ${WIND[division.wind].text}`}</span>;
 
+/** From figure to work: what was asked, what the owner chose, the task and where its document is. */
+function Steps({ loop }: { loop?: Loop }) {
+  const { question, task, waiting } = loop ?? {};
+  const from = task?.why === 'wind' ? 'เพราะทิศทางตลาดเปลี่ยน' : question && task?.day && task.day < question.day ? 'จากคำตอบครั้งก่อน' : 'จากคำตอบของคุณ';
+  if (!question && !task && !waiting) return <><h3>จากตัวเลขสู่งาน</h3><p>ยังไม่มีคำถามหรืองานจากตัวเลขตลาดของธุรกิจนี้</p></>;
+  return (
+    <>
+      <h3>จากตัวเลขสู่งาน</h3>
+      <ul className="eco-cover">
+        {question && (
+          <li><b>คำถามถึงคุณ</b><span>{`ถามเมื่อ ${periodText(question.day)}`}</span>
+            <p>{question.effect ? `คุณเลือก: ${question.choice}` : <a href="/decisions">รอคุณเลือกที่หน้าตัดสินใจ</a>}</p></li>
+        )}
+        {task && (
+          <li><b><a href="/tasks">{`งาน #${task.number}`}</a></b><span>{task.day ? `${from} · สร้างเมื่อ ${periodText(task.day)}` : from}</span>
+            <p>{task.doc ? <>เอกสารเสร็จแล้ว อยู่ใน<a href="/knowledge">คลังความรู้</a>{` ที่ ${task.doc}`}</> : 'ยังไม่มีเอกสาร'}</p></li>
+        )}
+        {waiting && <li><b>งานถัดไปรอคิว</b><span>สร้างได้สัปดาห์ละหนึ่งงาน</span></li>}
+      </ul>
+    </>
+  );
+}
+
 function DivisionCard({ division, economy }: { division: Division; economy: Economy }) {
   const byId = indexOf(economy.snapshot);
   const names = (ids: string[]) => ids.map((id, i) => <span key={id}>{i > 0 && ', '}<a href={seriesHref(id)}>{byId.get(id)?.name ?? id}</a></span>);
@@ -271,6 +294,7 @@ function DivisionCard({ division, economy }: { division: Division; economy: Econ
       {division.hurts.length > 0 && <p><b>เป็นความเสี่ยง: </b>{names(division.hurts)}</p>}
       {cases.length > 0 && <p><b>เรื่องที่เกี่ยว: </b>{cases.map((c, i) => <span key={c.id}>{i > 0 && ', '}<a href={hrefFor('causes', { case: c.id })}>{c.title}</a></span>)}</p>}
       {division.next?.do && <p><b>งานถัดไป: </b>{division.next.do}</p>}
+      <Steps loop={economy.scores?.loop?.[division.id]} />
       {division.channels.length > 0 && (
         <Table title={`ช่องทางรายได้ ${division.channels.length} ช่องทาง`} head={['ช่องทาง', 'ตลาด', 'คะแนนตลาด', 'มั่นใจ', 'ที่มาของสัญญาณ']}
           rows={division.channels.map((c) => ({ key: c.code, cells: [`${c.code} ${c.name}`, <Wind key="w" division={c} />, c.outside ?? '–', percent(c.confidence), c.own_signals ? `ของช่องทางเอง ${c.signals.length} ตัวเลข` : 'ใช้ของธุรกิจแม่'] }))} />
