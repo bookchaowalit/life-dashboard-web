@@ -10,6 +10,7 @@
 | นิสัย | `/habits` | `EMPIRE_HABITS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | การตัดสินใจ | `/decisions`, `/decisions/<id>` | `EMPIRE_DECISIONS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | ภาพรวมชีวิต | `/life` | goals, tasks, habits, operating, time (`lib/cells/life-overview.ts`; หมวดอยู่ที่ `lib/life/areas.ts`) | ไม่มี |
+| วิเคราะห์ระบบ (BA/SA) | `/analysis`, `/analysis/<id>`, `/analysis/<id>/<ส่วน>` และหน้าลูกค้า `/share` (ไม่ต้องเข้าสู่ระบบ ใช้โทเค็นหลัง `#`) | `EMPIRE_ANALYSIS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | โปรเจกต์ | `/projects` | `EMPIRE_PROJECTS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | รอบทำงาน | `/operating` | `EMPIRE_OPERATING_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
 | บทบาทและทักษะ | `/roles` | `EMPIRE_ROLES_SKILLS_API` + `EMPIRE_CELL_TOKEN` | ไม่มี |
@@ -47,6 +48,7 @@
 | `EMPIRE_GOALS_API` | goals cell |
 | `EMPIRE_HABITS_API` | habits cell |
 | `EMPIRE_DECISIONS_API` | decisions cell |
+| `EMPIRE_ANALYSIS_API` | analysis cell (`/analysis`, `/share`) |
 | `EMPIRE_PROJECTS_API` | projects cell (`/projects`) |
 | `EMPIRE_OPERATING_API` | operating cell (`/operating`) |
 | `EMPIRE_ROLES_SKILLS_API` | roles-skills cell (`/roles`) |
@@ -73,6 +75,10 @@ Action เขียน (POST, ผ่าน Host/Origin/`application/json` guard 
 - `POST /api/owner/learning/university` `{course, state, explained, practised, link}`: เริ่ม จบ หรือเปิดรายวิชาใหม่ (`provider` `university`)
   จบได้เมื่อครบสามข้อของหลักสูตร ผลนี้เป็นบันทึกการเรียน ไม่ใช่หลักฐานความสามารถ
 - `POST /api/owner/learning/university/quiz` `{slug, bank, answers}`: ตรวจแบบทดสอบของรายวิชา เก็บเป็นผลฝึก (`provider` `university-practice`)
+- `POST /api/owner/analysis` `{op, …}`: ทุกการเขียนของหน้า BA/SA รายการของ `op` และช่องที่รับอยู่ใน `lib/analysis/ops.ts`
+  การอนุมัติทำได้ทาง `artifact.review` เท่านั้น ต้อง scope `analysis.*:write` และ `tasks.task:write` (สร้างงานจากความต้องการ)
+- `POST /api/share` `{op: open|submit|decide, token, …}`: ของหน้าลูกค้า ไม่มี owner session โทเค็นอยู่ใน body เท่านั้น จึงไม่ติดใน log
+  analysis cell ตรวจโทเค็น วันหมดอายุ และสิทธิ์ทุกครั้ง
 
 สองรายการแรกเป็น idempotent โดยธรรมชาติ (ตั้งสถานะ/ upsert log รายวัน); Tasks API ยังไม่รองรับ `expected_version`
 หน้า decisions เป็นอ่านอย่างเดียว และซ่อนข้อความของรายการ `privacy_class=sensitive`

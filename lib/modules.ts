@@ -21,6 +21,7 @@ export const MODULES: ModuleLink[] = [
   { id: 'finance', label: 'การเงิน', description: 'บัญชี รายการ งบ subscription หนี้ การลงทุน และภาษี (อ่านอย่างเดียว)', href: '/finance', migrated: true },
   { id: 'life', label: 'ภาพรวมชีวิต', description: 'เป้าหมายที่เลือกเองแยก 7 หมวด ขั้นถัดไป หลักฐาน ภาระงาน และสมดุลเวลา (อ่านอย่างเดียว)', href: '/life', migrated: true },
   { id: 'projects', label: 'โปรเจกต์', description: 'โปรเจกต์ที่เปิดอยู่ ความคืบหน้า และงานย่อยที่ติดขัด (อ่านอย่างเดียว)', href: '/projects', migrated: true },
+  { id: 'analysis', label: 'วิเคราะห์ระบบ (BA/SA)', description: 'ความต้องการ แบบระบบ แผนภาพ การอนุมัติ และการตามรอยถึงโค้ดกับผลทดสอบ', href: '/analysis', migrated: true },
   { id: 'operating', label: 'รอบทำงาน', description: 'รอบทำงานปัจจุบัน งานที่รับปาก KPI และการทบทวนล่าสุด (อ่านอย่างเดียว)', href: '/operating', migrated: true },
   { id: 'roles', label: 'บทบาทและทักษะ', description: 'บทบาทที่ทำอยู่ ทักษะที่กำลังเรียนและฝึก และบันทึกการเรียนรู้ (อ่านอย่างเดียว)', href: '/roles', migrated: true },
   { id: 'content', label: 'คอนเทนต์', description: 'แผนคอนเทนต์ แคมเปญ และชิ้นที่เผยแพร่ล่าสุด (อ่านอย่างเดียว)', href: '/content', migrated: true },

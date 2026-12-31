@@ -95,7 +95,8 @@ export default function ShellNav() {
     };
   }, [open]);
 
-  if (pathname === '/login') {
+  // Pages without a session: the sign-in page, and what a client opens from a link of a project.
+  if (pathname === '/login' || pathname === '/share') {
     return (
       <nav className="shell-nav shell-nav-login" aria-label="เมนูหลัก">
         <div className="shell-bar" ref={bar}><Link href="/" className="shell-brand">Solo Empire</Link></div>
