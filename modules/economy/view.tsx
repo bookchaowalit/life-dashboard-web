@@ -251,17 +251,19 @@ function DivisionCard({ division, economy }: { division: Division; economy: Econ
     <Section title={division.name_th} lead={<><Wind division={division} />{` · อันดับ ${division.rank} · ความมั่นใจของสัญญาณตลาด ${percent(division.confidence)}`}</>}>
       <dl className="eco-scores">
         <div><dt>คะแนนรวม</dt><dd>{division.score}</dd></div>
-        <div><dt>ความพร้อมของเรา</dt><dd>{division.own ?? '–'}</dd></div>
+        <div><dt>ศักยภาพที่ประเมินไว้</dt><dd>{division.own ?? '–'}</dd></div>
         <div><dt>ทิศของตลาด</dt><dd>{division.outside ?? '–'}</dd></div>
       </dl>
+      <p className="eco-note">{`${economy.scores?.note ?? ''} · คิดเมื่อ ${time(economy.scores?.snapshot_at ?? economy.snapshot.generated_at)} น.`}</p>
       <h3>10 ด้านที่ใช้ดู (0 ถึง 5)</h3>
       <ul className="eco-measures">
         {division.measures.map((m) => (
-          <li key={m.id} data-tip={m.signals.length ? m.signals.map((s) => `${byId.get(s.series)?.name ?? s.series} ${periodText(s.period)}`).join('\n') : undefined}>
+          <li key={m.id}>
             <span>{m.name}</span>
             <span className="eco-bar" aria-hidden="true"><i style={{ width: `${((m.score ?? 0) / 5) * 100}%` }} /></span>
             <b>{m.score === null ? 'ไม่มีข้อมูล' : amount(m.score)}</b>
-            <small>{m.score === null ? '' : m.status === 'observed' ? 'จากตัวเลขจริง' : 'เราประเมินเอง'}</small>
+            <small>{m.score === null ? '' : m.status === 'observed' ? 'เทียบจากตัวเลขตลาด' : 'เราประเมินเอง'}</small>
+            {m.signals.length > 0 && <small className="eco-from">{m.signals.map((s) => `${byId.get(s.series)?.name ?? s.series} (${periodText(s.period)})`).join(' · ')}</small>}
           </li>
         ))}
       </ul>
@@ -270,8 +272,8 @@ function DivisionCard({ division, economy }: { division: Division; economy: Econ
       {cases.length > 0 && <p><b>เรื่องที่เกี่ยว: </b>{cases.map((c, i) => <span key={c.id}>{i > 0 && ', '}<a href={hrefFor('causes', { case: c.id })}>{c.title}</a></span>)}</p>}
       {division.next?.do && <p><b>งานถัดไป: </b>{division.next.do}</p>}
       {division.channels.length > 0 && (
-        <Table title={`ช่องทางรายได้ ${division.channels.length} ช่องทาง`} head={['ช่องทาง', 'ตลาด', 'คะแนนตลาด', 'ที่มาของสัญญาณ']}
-          rows={division.channels.map((c) => ({ key: c.code, cells: [`${c.code} ${c.name}`, <Wind key="w" division={c} />, c.outside ?? '–', c.own_signals ? 'ของช่องทางเอง' : 'ใช้ของธุรกิจแม่'] }))} />
+        <Table title={`ช่องทางรายได้ ${division.channels.length} ช่องทาง`} head={['ช่องทาง', 'ตลาด', 'คะแนนตลาด', 'มั่นใจ', 'ที่มาของสัญญาณ']}
+          rows={division.channels.map((c) => ({ key: c.code, cells: [`${c.code} ${c.name}`, <Wind key="w" division={c} />, c.outside ?? '–', percent(c.confidence), c.own_signals ? `ของช่องทางเอง ${c.signals.length} ตัวเลข` : 'ใช้ของธุรกิจแม่'] }))} />
       )}
     </Section>
   );
@@ -284,12 +286,12 @@ function Business({ economy, at }: { economy: Economy; at: Pick }) {
   return (
     <>
       {chosen && <DivisionCard division={chosen} economy={economy} />}
-      <Section title="ทุกธุรกิจเรียงตามคะแนน (กลุ่มที่ยังไม่เปิดอยู่ท้าย)" lead={`ความพร้อมของเรา ${100 - scores.outside_share}% ทิศของตลาด ${scores.outside_share}% ใช้ช่วยจัดลำดับ ไม่ได้รับประกันรายได้`}>
+      <Section title="ทุกธุรกิจเรียงตามคะแนน (กลุ่มที่ยังไม่เปิดอยู่ท้าย)" lead={`ศักยภาพที่ประเมินไว้ ${100 - scores.outside_share}% ทิศของตลาด ${scores.outside_share}% ใช้ช่วยจัดลำดับ ไม่ได้รับประกันรายได้ · ${scores.note} · คิดเมื่อ ${time(scores.snapshot_at)} น.`}>
         <ol className="eco-rank full">
           {scores.divisions.map((d) => (
             <li key={d.id}>
               <a href={hrefFor('business', { d: d.id })} aria-current={d.id === chosen?.id ? 'true' : undefined}><b>{d.name_th}</b>{d.tier === 'locked' && <small> ยังไม่เปิด</small>}</a>
-              <Wind division={d} /><small>{`เรา ${d.own ?? '–'} · ตลาด ${d.outside ?? '–'}`}</small><span className="num">{d.score}</span>
+              <Wind division={d} /><small>{`ศักยภาพ ${d.own ?? '–'} · ตลาด ${d.outside ?? '–'}`}</small><span className="num">{d.score}</span>
             </li>
           ))}
         </ol>
@@ -315,7 +317,7 @@ function Sources({ snapshot }: { snapshot: Snapshot }) {
           {snapshot.sources.map((s) => (
             <li key={s.id}>
               <a href={s.home} target="_blank" rel="noopener noreferrer"><b>{s.publisher}</b></a>
-              <span>{`${s.name} · ${s.series} ตัวเลข · มั่นใจ ${percent(s.confidence)} · ${s.state === 'ok' ? '✓ อ่านได้ล่าสุด' : '! อ่านไม่ได้ ใช้ของรอบก่อน'}`}</span>
+              <span>{`${s.name} · ${s.series} ตัวเลข · มั่นใจ ${percent(s.confidence)} · ${s.state === 'ok' ? '✓ อ่านได้ล่าสุด' : s.series > 0 ? '! อ่านไม่ได้ ใช้ของรอบก่อน' : '! อ่านไม่ได้ และไม่มีของรอบก่อน'}`}</span>
               <p><a href={s.licence_url} target="_blank" rel="noopener noreferrer">{s.licence}</a>{s.resale ? ' · ใช้ในสินค้าขายได้' : ' · ใช้ดูเองเท่านั้น ยังห้ามใส่ในสินค้าขาย'}</p>
             </li>
           ))}

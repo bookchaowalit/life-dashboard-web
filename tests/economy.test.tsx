@@ -81,6 +81,18 @@ describe('economy charts', () => {
   });
 });
 
+describe('broken documents', () => {
+  const first = (change: object) => JSON.stringify({ ...sample, cases: [{ ...sample.cases[0], ...change }, ...sample.cases.slice(1)] });
+  it.each([
+    ['no modules', JSON.stringify({ ...sample, modules: null })],
+    ['an empty refusal', JSON.stringify({ ...sample, refused: [null] })],
+    ['parts without rows', first({ parts: { total: 1 } })],
+    ['a ceiling without receivers', first({ hypotheses: [{ ...sample.cases[0].hypotheses[0], ceiling: { share: 1 } }] })],
+  ])('refuses %s instead of breaking the page', (_, text) => {
+    expect(() => parseSnapshot(text)).toThrow('unexpected document');
+  });
+});
+
 describe('economy page', () => {
   it('opens every view, with the source and a warning about advice', () => {
     for (const v of Object.keys(VIEWS)) expect(show({ v })).toContain('ไม่ใช่คำแนะนำการลงทุน');
@@ -99,7 +111,7 @@ describe('economy page', () => {
   });
   it('shows a business with its ten measures, and says when there are no scores', () => {
     const html = show({ v: 'business', d: 'one' });
-    for (const text of ['ธุรกิจตัวอย่างหนึ่ง', 'ลมหนุน', 'เราประเมินเอง', 'INC-00']) expect(html).toContain(text);
+    for (const text of ['ธุรกิจตัวอย่างหนึ่ง', 'ลมหนุน', 'เราประเมินเอง', 'INC-00', 'ตัวเลขตลาดเป็นของประเทศตัวอย่าง', 'คิดเมื่อ', '40%', 'ของช่องทางเอง 1 ตัวเลข']) expect(html).toContain(text);
     expect(show({ v: 'business' }, { snapshot, scores: null })).toContain('ยังไม่มีคะแนน');
   });
 });

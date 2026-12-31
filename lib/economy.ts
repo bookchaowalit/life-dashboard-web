@@ -64,7 +64,7 @@ export interface Division {
   confidence: number; score: number; rank: number; measures: Measure[]; helps: string[]; hurts: string[]; cases: string[];
   next?: { who?: string; do?: string; by?: string } | null; channels: Channel[];
 }
-export interface Channel { code: string; name: string; level: string; own_signals: boolean; outside: number | null; wind: Division['wind']; confidence: number }
+export interface Channel { code: string; name: string; level: string; own_signals: boolean; outside: number | null; wind: Division['wind']; confidence: number; signals: unknown[] }
 export interface Scores { schema: string; snapshot_at: string; checked_at?: string; outside_share: number; note: string; divisions: Division[] }
 export interface Economy { snapshot: Snapshot; scores: Scores | null }
 
@@ -73,6 +73,7 @@ const numbers = (...values: unknown[]) => values.every((v) => typeof v === 'numb
 const maybe = (...values: unknown[]) => values.every((v) => v === null || v === undefined || numbers(v));
 const lists = (...values: unknown[]) => values.every(Array.isArray);
 const isDay = (value: unknown) => typeof value === 'string' && !Number.isNaN(Date.parse(value));
+const isMap = (value: unknown) => typeof value === 'object' && value !== null && !Array.isArray(value);
 /** Links go to publishers only over https, whatever a document says. */
 const isWeb = (value: unknown) => typeof value === 'string' && value.startsWith('https://');
 
@@ -82,29 +83,32 @@ const isSeries = (s: Series) => s && texts(s.id, s.source, s.name, s.module, s.e
 const isFlow = (f: Flow) => f && texts(f.id, f.source, f.name, f.unit, f.period, f.note, f.status) && numbers(f.confidence) && lists(f.links)
   && f.links.every((l) => l && texts(l.source, l.target) && numbers(l.value) && l.value > 0);
 const isCase = (c: Case) => c && texts(c.id, c.title, c.subject, c.state, c.unidentified) && lists(c.hypotheses)
-  && c.hypotheses.every((h) => h && texts(h.id, h.name, h.why) && h.verdict in VERDICT && numbers(h.confidence) && lists(h.signals) && h.signals.every((s) => s && texts(s.series, s.result)));
+  && c.hypotheses.every((h) => h && texts(h.id, h.name, h.why) && h.verdict in VERDICT && numbers(h.confidence) && lists(h.signals) && h.signals.every((s) => s && texts(s.series, s.result))
+    && (!h.ceiling || (lists(h.ceiling.receivers) && numbers(h.ceiling.share))))
+  && (!c.parts || (numbers(c.parts.total, c.parts.rest) && lists(c.parts.rows) && c.parts.rows.every((r) => r && texts(r.series) && numbers(r.change))));
 
 /** What the page reads without a fallback must be there, or it says "not available" instead of breaking. */
 export function parseSnapshot(text: string): Snapshot {
   const d = JSON.parse(text) as Snapshot;
-  const whole = d?.schema === SCHEMA && isDay(d.generated_at) && typeof d.modules === 'object' && typeof d.industry_measures === 'object'
+  const whole = d?.schema === SCHEMA && isDay(d.generated_at) && isMap(d.modules) && isMap(d.industry_measures)
     && lists(d.sources, d.refused, d.series, d.flows, d.assets, d.industries, d.cases, d.changes, d.coverage)
     && d.sources.every((s) => s && texts(s.id, s.name, s.publisher, s.licence, s.state) && isWeb(s.home) && isWeb(s.licence_url) && numbers(s.confidence))
     && d.series.every(isSeries) && d.flows.every(isFlow) && d.cases.every(isCase)
     && d.assets.every((a) => a && texts(a.asset, a.name, a.direction) && lists(a.flows) && a.flows.every((f) => f && texts(f.who, f.series, f.direction)))
-    && d.industries.every((i) => i && texts(i.industry, i.name) && maybe(i.momentum) && i.cells && typeof i.cells === 'object')
+    && d.industries.every((i) => i && texts(i.industry, i.name) && maybe(i.momentum) && isMap(i.cells))
+    && d.refused.every((r) => r && texts(r.name, r.why))
     && d.changes.every((c) => c && texts(c.series, c.period, c.direction) && numbers(c.unusual, c.confidence))
-    && d.coverage.every((c) => c && texts(c.module, c.name, c.state) && lists(c.gaps));
+    && d.coverage.every((c) => c && texts(c.module, c.name, c.state) && lists(c.gaps) && c.gaps.every((g) => g && texts(g.what, g.why)));
   if (!whole) throw new Error('unexpected document');
   return d;
 }
 
 export function parseScores(text: string): Scores {
   const d = JSON.parse(text) as Scores;
-  const whole = d?.schema === SCORES && isDay(d.snapshot_at) && lists(d.divisions) && numbers(d.outside_share)
+  const whole = d?.schema === SCORES && isDay(d.snapshot_at) && texts(d.note) && lists(d.divisions) && numbers(d.outside_share)
     && d.divisions.every((v) => v && texts(v.id, v.name_th, v.wind) && numbers(v.score, v.rank, v.confidence) && maybe(v.own, v.outside)
-      && v.wind in WIND && lists(v.measures, v.helps, v.hurts, v.cases, v.channels) && v.measures.every((m) => m && texts(m.id, m.name, m.status) && maybe(m.score) && lists(m.signals))
-      && v.channels.every((c) => c && texts(c.code, c.name) && c.wind in WIND && maybe(c.outside)));
+      && v.wind in WIND && lists(v.measures, v.helps, v.hurts, v.cases, v.channels) && v.measures.every((m) => m && texts(m.id, m.name, m.status) && maybe(m.score) && lists(m.signals) && m.signals.every((s) => s && texts(s.series, s.period)))
+      && v.channels.every((c) => c && texts(c.code, c.name) && c.wind in WIND && maybe(c.outside) && numbers(c.confidence) && lists(c.signals)));
   if (!whole) throw new Error('unexpected document');
   return d;
 }

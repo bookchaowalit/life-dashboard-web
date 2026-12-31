@@ -90,9 +90,9 @@ const division = (id, name_th, rank, score, wind) => ({
   id, name: id, name_th, tier: 'earning', own: score + 5, outside: score - 8, wind, confidence: 0.5, score, rank,
   measures: measures.map(([key, name, value], i) => ({ id: key, name, status: i < 5 ? 'observed' : 'assessed', score: value, signals: i < 5 ? [{ series: 'ai-use', good: true, score: 4, confidence: 0.9, period: '2026-Q4' }] : [] })),
   helps: ['ai-use'], hurts: ['platform-a'], cases: ['platform'], next: { who: 'ตัวอย่าง', do: 'งานถัดไปตัวอย่าง', by: '2027-01-31' },
-  channels: [{ code: 'INC-00', name: 'ช่องทางตัวอย่าง', level: 'M1', own_signals: true, outside: 50, wind, confidence: 0.4 }],
+  channels: [{ code: 'INC-00', name: 'ช่องทางตัวอย่าง', level: 'M1', own_signals: true, outside: 50, wind, confidence: 0.4, signals: [{}] }],
 });
 export const opportunities = {
-  schema: 'solo-empire.economy-opportunities.v1', snapshot_at: now, outside_share: 40, note: '',
+  schema: 'solo-empire.economy-opportunities.v1', snapshot_at: now, outside_share: 40, note: 'ตัวเลขตลาดเป็นของประเทศตัวอย่าง',
   divisions: [division('one', 'ธุรกิจตัวอย่างหนึ่ง', 1, 74, 'tail'), division('two', 'ธุรกิจตัวอย่างสอง', 2, 55, 'level'), division('three', 'ธุรกิจตัวอย่างสาม', 3, 38, 'head')],
 };

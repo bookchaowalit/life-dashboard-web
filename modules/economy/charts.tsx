@@ -108,7 +108,7 @@ function Tiles({ flow, series, href, width, height, screen }: TreeProps & { widt
         const s = byName.get(t.id);
         const spent = `${t.id}\n${amount(value.get(t.id) ?? 0)} ${flow.unit}`;
         const box = { left: `${(t.x / width) * 100}%`, top: `${(t.y / height) * 100}%`, width: `${(t.width / width) * 100}%`, height: `${(t.height / height) * 100}%` };
-        const inside = <><b>{t.id}</b><span>{amount(value.get(t.id) ?? 0)}{s && s.latest.change !== null ? ` · ${signed(s.latest.change)}%` : ''}</span></>;
+        const inside = <><b>{t.id}</b><span>{amount(value.get(t.id) ?? 0)}{s && s.latest.change !== null && !s.latest.break ? ` · ${signed(s.latest.change)}${s.latest.change_unit === '%' ? '%' : ` ${s.latest.change_unit}`}` : ''}</span></>;
         return s
           ? <a key={t.id} href={href(s.id)} className={`t-${toneOf(s)}`} style={box} data-tip={`${spent}\n${changeText(s.latest)}`}>{inside}</a>
           : <div key={t.id} className="t-none" style={box} data-tip={spent}>{inside}</div>;

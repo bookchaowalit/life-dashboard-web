@@ -86,6 +86,7 @@
 
 .m-eco .eco-wide { position: relative; overflow-x: auto; }
 .m-eco .eco-hint { display: none; }
+.m-eco .eco-measures .eco-from { grid-column: 1 / -1; margin: -12px 0 8px; }
 .m-eco .eco-proof + .eco-legend { margin-top: 20px; }
 .m-eco .eco-wide + .eco-causes { margin-top: 24px; }
 .m-eco svg text { fill: #1d211f; font-size: 13px; }
@@ -145,10 +146,10 @@
   .m-eco .eco-figures .eco-spark { display: none; }
   .m-eco .eco-figures .num { text-align: left; }
   .m-eco .eco-rank.full li { grid-template-columns: minmax(0, 1fr) 90px 40px; }
-  .m-eco .eco-rank.full small { display: none; }
+  .m-eco .eco-rank.full li > small { display: none; }
   .m-eco .eco-measures li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; padding: 6px 0; }
   .m-eco .eco-measures .eco-bar { grid-column: 1 / -1; grid-row: 2; }
-  .m-eco .eco-measures small { grid-column: 1 / -1; }
+  .m-eco .eco-measures small, .m-eco .eco-measures .eco-from { grid-column: 1 / -1; margin: 0; }
   .m-eco .eco-tree.wide { display: none; }
   .m-eco .eco-tree.narrow { display: block; }
   .m-eco .eco-tree > * { padding: 5px; font-size: 12px; }
