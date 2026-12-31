@@ -96,7 +96,7 @@ export const opportunities = {
   schema: 'solo-empire.economy-opportunities.v1', snapshot_at: now, outside_share: 40, note: 'ตัวเลขตลาดเป็นของประเทศตัวอย่าง',
   divisions: [division('one', 'ธุรกิจตัวอย่างหนึ่ง', 1, 74, 'tail'), division('two', 'ธุรกิจตัวอย่างสอง', 2, 55, 'level'), division('three', 'ธุรกิจตัวอย่างสาม', 3, 38, 'head')],
   loop: {
-    three: { question: { day: '2026-12-29', effect: 'go', choice: 'คำตอบตัวอย่าง' }, task: { number: 7, day: '2026-12-30', doc: 'work/results/t7.md' } },
+    three: { question: { day: '2026-12-29', effect: 'go', choice: 'คำตอบตัวอย่าง' }, task: { number: 7, day: '2026-12-30', why: 'answer', doc: 'work/results/t7.md' } },
     two: { question: { day: '2026-12-30', effect: '', choice: '' }, waiting: true },
   },
 };

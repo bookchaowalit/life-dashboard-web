@@ -115,14 +115,22 @@ describe('economy page', () => {
     expect(show({ v: 'business' }, { snapshot, scores: null })).toContain('ยังไม่มีคะแนน');
   });
   it('shows what came of the figures: the question, the answer, the task and its document', () => {
-    for (const text of ['คุณเลือก: คำตอบตัวอย่าง', 'งาน #7', 'work/results/t7.md']) expect(show({ v: 'business', d: 'three' })).toContain(text);
+    for (const text of ['คุณเลือก: คำตอบตัวอย่าง', 'งาน #7', 'จากคำตอบของคุณ · สร้างเมื่อ', 'work/results/t7.md']) expect(show({ v: 'business', d: 'three' })).toContain(text);
     const open = show({ v: 'business', d: 'two' });
     for (const text of ['href="/decisions"', 'งานถัดไปรอคิว']) expect(open).toContain(text);
     expect(show({ v: 'business', d: 'one' })).toContain('ยังไม่มีคำถามหรืองาน');
     const { loop, ...before } = opportunities;
     expect(Object.keys(loop)).toHaveLength(2);
     expect(parseScores(JSON.stringify(before)).loop).toBeUndefined();
-    expect(() => parseScores(JSON.stringify({ ...before, loop: { one: { task: { number: 'x', day: '2026-12-30', doc: '' } } } }))).toThrow('unexpected document');
+    const task = { number: 8, day: '', why: 'wind', doc: '' };
+    const scores = parseScores(JSON.stringify({ ...before, loop: { one: { task } } }));
+    expect(show({ v: 'business', d: 'one' }, { snapshot, scores })).toContain('เพราะทิศทางตลาดเปลี่ยน');
+    expect(show({ v: 'business', d: 'one' }, { snapshot, scores })).toContain('ยังไม่มีเอกสาร');
+    const later = { ...scores, loop: { one: { question: { day: '2026-12-31', effect: '', choice: '' }, task: { ...task, why: 'answer' as const, day: '2026-09-01' } } } };
+    expect(show({ v: 'business', d: 'one' }, { snapshot, scores: later })).toContain('จากคำตอบครั้งก่อน');
+    for (const bad of [{ number: 'x' }, { why: 'other' }, { day: 'soon' }]) {
+      expect(() => parseScores(JSON.stringify({ ...before, loop: { one: { task: { ...task, ...bad } } } }))).toThrow('unexpected document');
+    }
   });
 });
 

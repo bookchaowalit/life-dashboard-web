@@ -246,6 +246,7 @@ const Wind = ({ division }: { division: { wind: Division['wind'] } }) => <span c
 /** From figure to work: what was asked, what the owner chose, the task and where its document is. */
 function Steps({ loop }: { loop?: Loop }) {
   const { question, task, waiting } = loop ?? {};
+  const from = task?.why === 'wind' ? 'เพราะทิศทางตลาดเปลี่ยน' : question && task?.day && task.day < question.day ? 'จากคำตอบครั้งก่อน' : 'จากคำตอบของคุณ';
   if (!question && !task && !waiting) return <><h3>จากตัวเลขสู่งาน</h3><p>ยังไม่มีคำถามหรืองานจากตัวเลขตลาดของธุรกิจนี้</p></>;
   return (
     <>
@@ -256,7 +257,7 @@ function Steps({ loop }: { loop?: Loop }) {
             <p>{question.effect ? `คุณเลือก: ${question.choice}` : <a href="/decisions">รอคุณเลือกที่หน้าตัดสินใจ</a>}</p></li>
         )}
         {task && (
-          <li><b><a href="/tasks">{`งาน #${task.number}`}</a></b><span>{`สร้างเมื่อ ${periodText(task.day)}`}</span>
+          <li><b><a href="/tasks">{`งาน #${task.number}`}</a></b><span>{task.day ? `${from} · สร้างเมื่อ ${periodText(task.day)}` : from}</span>
             <p>{task.doc ? <>เอกสารเสร็จแล้ว อยู่ใน<a href="/knowledge">คลังความรู้</a>{` ที่ ${task.doc}`}</> : 'ยังไม่มีเอกสาร'}</p></li>
         )}
         {waiting && <li><b>งานถัดไปรอคิว</b><span>สร้างได้สัปดาห์ละหนึ่งงาน</span></li>}

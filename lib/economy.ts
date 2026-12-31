@@ -67,7 +67,7 @@ export interface Division {
 export interface Channel { code: string; name: string; level: string; own_signals: boolean; outside: number | null; wind: Division['wind']; confidence: number; signals: unknown[] }
 /** What came of a business's figures: the question to the owner, the answer, the task and its document. */
 export interface Loop {
-  question?: { day: string; effect: string; choice: string }; task?: { number: number; day: string; doc: string }; waiting?: boolean;
+  question?: { day: string; effect: string; choice: string }; task?: { number: number; day: string; why: 'answer' | 'wind'; doc: string }; waiting?: boolean;
 }
 export interface Scores {
   schema: string; snapshot_at: string; checked_at?: string; outside_share: number; note: string; divisions: Division[]; loop?: Record<string, Loop>;
@@ -117,7 +117,7 @@ export function parseScores(text: string): Scores {
       && v.channels.every((c) => c && texts(c.code, c.name) && c.wind in WIND && maybe(c.outside) && numbers(c.confidence) && lists(c.signals)));
   const loops = d?.loop === undefined || (typeof d.loop === 'object' && d.loop !== null && Object.values(d.loop).every((l) => l
     && (!l.question || (isDay(l.question.day) && texts(l.question.effect, l.question.choice)))
-    && (!l.task || (isDay(l.task.day) && Number.isInteger(l.task.number) && texts(l.task.doc)))));
+    && (!l.task || ((l.task.day === '' || isDay(l.task.day)) && Number.isInteger(l.task.number) && ['answer', 'wind'].includes(l.task.why) && texts(l.task.doc)))));
   if (!whole || !loops) throw new Error('unexpected document');
   return d;
 }
