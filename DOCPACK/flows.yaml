@@ -1028,6 +1028,44 @@ modules:
   name: รายได้ ลูกค้า และการเงิน
   purpose: ดูเงินเข้า ดีลลูกค้า ฐานะการเงิน และเงินที่เป็นของเจ้าของ
   flows:
+  - id: FL-103
+    name: ดูว่าเงินโลกไหลไปไหนและเกี่ยวกับธุรกิจเราอย่างไร
+    actor: เจ้าของ
+    trigger: เปิดหน้า /economy
+    steps:
+    - ตรวจ session ของเจ้าของ (requirePageOwner)
+    - อ่านเอกสาร snapshot (ตัวเลขสาธารณะ) และ opportunities (คะแนนของธุรกิจเรา) จากคลังเอกสารส่วนตัวฝั่ง server ด้วยสิทธิ์อ่านอย่างเดียว
+    - ตรวจรูปแบบของเอกสารก่อนใช้
+    - แสดงมุมมองที่เลือกจากที่อยู่ของหน้า ได้แก่ ภาพรวม เงินไหล อุตสาหกรรม หาสาเหตุ ตัวเลขทั้งหมด ธุรกิจของเรา และแหล่งข้อมูล
+    result: เห็นเงินย้ายระหว่างประเทศ สินทรัพย์ และธุรกิจ พร้อมที่มา งวด ความมั่นใจ และผลต่อธุรกิจแต่ละตัว
+    exceptions:
+    - ยังไม่เข้าสู่ระบบ → redirect /login
+    - ยังไม่ตั้งค่า backend, ติดต่อไม่ได้, ไม่ได้รับอนุญาต หรือเอกสารผิดรูปแบบ → แสดง ไม่พร้อมใช้งาน หน้าไม่ล่ม
+    - ไม่มีเอกสารคะแนน → แสดงตัวเลขตลาดตามปกติ และบอกว่ายังไม่มีคะแนน
+    - ไม่ได้ตรวจข้อมูลเกิน 3 วัน → แสดงคำเตือนด้านบน
+    details:
+    - ทุกตัวเลขบอกว่าเป็นข้อเท็จจริง ค่าประมาณ สมมติฐาน หรือบอกไม่ได้
+    - ชื่อธุรกิจและคะแนนอยู่ในคลังเอกสารส่วนตัวเท่านั้น เพราะ repository นี้เป็นสาธารณะ
+    rules:
+    - BR-02
+    - BR-04
+    data:
+    - Knowledge API (อ่าน)
+    screens:
+    - app/economy/page.tsx
+    api: []
+    code:
+    - lib/page-auth.ts::requirePageOwner
+    - lib/economy.ts::loadEconomy
+    - lib/economy.ts::parseSnapshot
+    - lib/economy-charts.ts::sankey
+    - modules/economy/view.tsx::EconomyPage
+    tests:
+    - tests/economy.test.tsx::reads the documents and refuses another shape
+    - tests/economy.test.tsx::keeps fact, estimate, hypothesis and unknown apart
+    - tests/economy.test.tsx::drills down to one figure and marks an old one
+    - tests/economy.test.tsx::still shows the market when the scores are missing, and nothing without the figures
+    status: ใช้งานในโค้ด
   - id: FL-026
     name: ดูรายได้และใบแจ้งหนี้
     actor: เจ้าของ

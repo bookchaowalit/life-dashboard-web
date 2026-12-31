@@ -25,6 +25,7 @@
 | ลูกค้า (CRM) | `/crm` | `EMPIRE_CRM_LEDGER_API` + `EMPIRE_CRM_LEDGER_TOKEN` (ภาพรวม `GET /api/v1/crm`) | ไม่มี |
 | งานผลิต | `/production` | `PRODUCTION_HUB_API_ORIGIN` | `http://127.0.0.1:3460` |
 | ผลงานตามเทคโนโลยี | `/technology` | `KNOWLEDGE_API_ORIGIN` (เอกสาร `registries/technology-portfolio.json` ในคลังเอกสารส่วนตัว) | `http://127.0.0.1:3430` |
+| เงินโลกไหลไปไหน | `/economy` | `KNOWLEDGE_API_ORIGIN` (เอกสาร `knowledge/economy/snapshot.json` และ `opportunities.json` ในคลังเอกสารส่วนตัว) | `http://127.0.0.1:3430` |
 | ความเชี่ยวชาญ | `/learn/expertise` (บทเรียน `/<lesson>`, แบบทดสอบ `/<lesson>/quiz`) | `KNOWLEDGE_API_ORIGIN` (`learning/expertise/` และ `quiz/expertise-*.json` ในคลังเอกสารส่วนตัว); ผลฝึกเก็บที่ `EMPIRE_LEARNING_API` | `http://127.0.0.1:3430` |
 | มหาวิทยาลัยส่วนตัว | `/learn/university` (รายวิชา `/<course>`, แบบทดสอบ `/<course>/quiz`, ห้องทดลอง `/labs/<lab>`, งานวิจัย `/research`) | `KNOWLEDGE_API_ORIGIN` (`learning/university/` ในคลังเอกสารส่วนตัว สร้างด้วย `university.py` ของ hub); ความคืบหน้าเก็บที่ `EMPIRE_LEARNING_API` | `http://127.0.0.1:3430` |
 | คลังความรู้ | `/knowledge` | `KNOWLEDGE_API_ORIGIN` | `http://127.0.0.1:3430` |
