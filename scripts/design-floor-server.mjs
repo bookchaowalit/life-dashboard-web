@@ -1,8 +1,8 @@
 /**
  * Serves the production build for the design floor and the UI review (see design-floor.json).
  *
- * /income is behind the owner login, so a plain `next start` can only ever show the login page there.
- * This loopback-only server signs in a made-up owner on /income, with keys created at start, and answers
+ * /income and /economy are behind the owner login, so a plain `next start` can only ever show the login page there.
+ * This loopback-only server signs in a made-up owner on those two pages, with keys created at start, and answers
  * the knowledge store with the made-up documents below. The app's own guard, token signing, loader and
  * page run unchanged. Every other path is served as an anonymous visitor sees it.
  */
@@ -10,6 +10,8 @@ import { randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { EncryptJWT, exportPKCS8, generateKeyPair } from 'jose';
 import next from 'next';
+
+import { opportunities, snapshot } from './economy-sample.mjs';
 
 const PORT = 4510;
 const WEB = 'https://owner.design-floor.test';
@@ -57,6 +59,13 @@ const DOCUMENTS = {
 `,
 };
 
+Object.assign(DOCUMENTS, {
+  'knowledge/economy/snapshot.json': JSON.stringify(snapshot),
+  'knowledge/economy/opportunities.json': JSON.stringify(opportunities),
+});
+/** Owner pages shown with the made-up owner. */
+const SIGNED_IN = ['/income', '/economy'];
+
 const sessionKey = randomBytes(32);
 const { privateKey } = await generateKeyPair('RS256', { extractable: true });
 Object.assign(process.env, {
@@ -90,7 +99,7 @@ const handle = app.getRequestHandler();
 
 createServer(async (req, res) => {
   try {
-    if (new URL(req.url, WEB).pathname.replace(/\/$/, '') === '/income') {
+    if (SIGNED_IN.includes(new URL(req.url, WEB).pathname.replace(/\/$/, ''))) {
       req.headers.host = new URL(WEB).host;
       req.headers.cookie = await ownerCookie();
     }

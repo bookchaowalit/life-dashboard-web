@@ -7,7 +7,7 @@ export const NAV_GROUPS: NavGroup[] = [
   { id: 'daily', label: 'ชีวิตประจำวัน', blurb: 'งานวันนี้ นิสัย เวลา สุขภาพ และบันทึก', ids: ['tasks', 'habits', 'time', 'health', 'diary'] },
   { id: 'plan', label: 'เป้าหมายและการวางแผน', blurb: 'เป้าหมาย รอบทำงาน โปรเจกต์ และการตัดสินใจ', ids: ['life', 'goals', 'operating', 'projects', 'analysis', 'decisions'] },
   { id: 'money', label: 'เงินและรายได้', blurb: 'รายได้ เงินสดที่ใช้ได้ และภาพรวมการเงิน', ids: ['revenue', 'income', 'owner-cash', 'finance'] },
-  { id: 'business', label: 'ธุรกิจและการขาย', blurb: 'ลูกค้า ข้อเสนอขาย โอกาส และคอนเทนต์', ids: ['crm', 'offers', 'opportunities', 'content'] },
+  { id: 'business', label: 'ธุรกิจและการขาย', blurb: 'ลูกค้า ข้อเสนอขาย โอกาส ทิศของตลาด และคอนเทนต์', ids: ['crm', 'offers', 'opportunities', 'economy', 'content'] },
   { id: 'grow', label: 'เรียนรู้และพัฒนาตัวเอง', blurb: 'หลักสูตร โจทย์ฝึก ทักษะ และคลังความรู้', ids: ['university', 'learn', 'expertise', 'learning', 'roles', 'technology', 'knowledge'] },
   { id: 'system', label: 'ระบบและบัญชี', blurb: 'บัญชีแพลตฟอร์ม แอปที่เชื่อม และเครื่องมือ', ids: ['accounts', 'integrations', 'saas', 'video'] },
 ];
