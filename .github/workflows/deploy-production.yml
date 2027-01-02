@@ -1,0 +1,174 @@
+# Builds the site here (free on a public repository) and uploads the finished files, so Vercel does
+# not build it, only unpack it (on bookchaowalit.com: 2 billed CPU minutes instead of 8). Ways to start it:
+# - Run by hand with mode "trial": builds and uploads, but visitors keep the current site.
+# - Run by hand with mode "live": the same, then the new build becomes owner.bookchaowalit.com.
+# - A push to main goes live only when the repository variable DEPLOY_FROM_GITHUB is "on".
+#   "main" is false in vercel.json for the same reason: otherwise Vercel builds a second time.
+# VERCEL_TOKEN is a secret of the environment "vercel-production" (main only), never of the repository.
+name: Deploy from GitHub
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: trial keeps the live site as it is, live replaces it
+        type: choice
+        options: [trial, live]
+        default: trial
+  push:
+    branches: [main]
+    # Files the site does not use.
+    paths-ignore:
+      - "docs/**"
+      - "DOCPACK/**"
+      - "e2e/**"
+      - "tests/**"
+      - ".github/**"
+      - ".autopilot/**"
+      - "*.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  # A trial has its own queue, so it never pushes out a live run that waits.
+  group: deploy-production-${{ inputs.mode == 'trial' && 'trial' || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Build and deploy
+    if: >-
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' || vars.DEPLOY_FROM_GITHUB == 'on')
+    runs-on: ubuntu-24.04
+    # The step limits add up to less than this, so there is always time left to go back.
+    timeout-minutes: 60
+    environment: vercel-production
+    env:
+      VERCEL_ORG_ID: team_APNFvAx5YstCawatQ1MBneND
+      VERCEL_PROJECT_ID: prj_RLPF2uP84vAXIGWSgxnuwgoV2vD1
+      VERCEL_TELEMETRY_DISABLED: "1"
+      NEXT_TELEMETRY_DISABLED: "1"
+    steps:
+      - name: Checkout
+        timeout-minutes: 3
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Node 24 is the version set on the Vercel project, which also runs the functions.
+      - name: Setup Node.js
+        timeout-minutes: 3
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+
+      - name: Install the Vercel CLI
+        timeout-minutes: 4
+        run: npm install --global vercel@69.12.0
+
+      - name: Read the project settings
+        timeout-minutes: 3
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          if [ -z "$VERCEL_TOKEN" ]; then
+            echo "::error::VERCEL_TOKEN is missing in the environment vercel-production"
+            exit 1
+          fi
+          vercel pull --yes --environment=production
+
+      # The log of a public repository is public, so the build gets no server key at all: the site reads
+      # those from Vercel while it runs. Prints names only.
+      - name: Keep only what the build needs
+        timeout-minutes: 1
+        run: |
+          file=.vercel/.env.production.local
+          keep='^(NEXT_PUBLIC_[A-Z0-9_]+|VERCEL|VERCEL_ENV|VERCEL_TARGET_ENV|VERCEL_URL)='
+          grep -E "$keep" "$file" > "$file.kept" || true
+          mv "$file.kept" "$file"
+          cut -d= -f1 "$file"
+
+      # The site must not be built without these (no error reports, for example), which happens
+      # when Vercel gives an empty value for a variable marked sensitive. Prints names only.
+      - name: Check the public build variables
+        timeout-minutes: 1
+        run: |
+          file=.vercel/.env.production.local
+          bad=0
+          for name in NEXT_PUBLIC_ANALYTICS_ENABLED NEXT_PUBLIC_POSTHOG_KEY NEXT_PUBLIC_POSTHOG_HOST NEXT_PUBLIC_SENTRY_DSN; do
+            grep -q "^$name=" "$file" || { echo "::error::$name is not set"; bad=1; }
+          done
+          empty="$(grep -E '^NEXT_PUBLIC_[A-Z0-9_]+=("")?$' "$file" | cut -d= -f1 || true)"
+          for name in $empty; do echo "::error::$name came back empty"; bad=1; done
+          exit "$bad"
+
+      - name: Build
+        timeout-minutes: 15
+        run: vercel build --prod --yes
+
+      # Also proves in a trial that the way back can be found before visitors are moved.
+      - name: Note the version that is live now
+        timeout-minutes: 1
+        id: before
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          id="$(curl -fsS --max-time 30 -H "Authorization: Bearer $VERCEL_TOKEN" \
+            "https://api.vercel.com/v13/deployments/owner.bookchaowalit.com?teamId=$VERCEL_ORG_ID" | jq -er '.id')"
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+          echo "Live before this run: $id" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the finished build
+        timeout-minutes: 8
+        id: upload
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: |
+          url="$(vercel deploy --prebuilt --prod --skip-domain --archive=tgz --yes)"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "Uploaded, not live yet: $url" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Give visitors the new build
+        timeout-minutes: 6
+        id: promote
+        if: github.event_name == 'push' || inputs.mode == 'live'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NEW_URL: ${{ steps.upload.outputs.url }}
+        run: vercel promote "$NEW_URL" --yes --timeout=5m
+
+      - name: Check that visitors get this build
+        timeout-minutes: 3
+        if: github.event_name == 'push' || inputs.mode == 'live'
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          NEW_URL: ${{ steps.upload.outputs.url }}
+        run: |
+          for _ in $(seq 1 12); do
+            live="$(curl -fsS --max-time 10 -H "Authorization: Bearer $VERCEL_TOKEN" \
+              "https://api.vercel.com/v13/deployments/owner.bookchaowalit.com?teamId=$VERCEL_ORG_ID" | jq -r '.url' || true)"
+            [ "https://$live" = "$NEW_URL" ] && exit 0
+            sleep 5
+          done
+          echo "::error::the domain still shows $live"
+          exit 1
+
+      - name: Smoke-check the production site
+        timeout-minutes: 5
+        if: github.event_name == 'push' || inputs.mode == 'live'
+        run: |
+          bash scripts/deploy-smoke.sh https://owner.bookchaowalit.com \
+            '/login|/api/auth/login' \
+            '/api/health|"status":"ready"'
+
+      - name: Go back to the version before
+        timeout-minutes: 6
+        if: (failure() || cancelled()) && steps.promote.outcome != 'skipped' && steps.before.outputs.id != ''
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+          PREVIOUS: ${{ steps.before.outputs.id }}
+        run: |
+          vercel rollback "$PREVIOUS" --yes --timeout=5m
+          echo "The new build failed its check, visitors are back on $PREVIOUS" >> "$GITHUB_STEP_SUMMARY"

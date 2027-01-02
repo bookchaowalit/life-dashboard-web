@@ -5,7 +5,7 @@ name: autopilot
 # Scheduled runs only fire when the repository variable AUTOPILOT_ENABLED is "true".
 # Runs at 01:40 and 04:40 Asia/Bangkok: after the productivity-tracking-web pilot (:00) and
 # portfolio-site-web (:20), so the three loops never start in the same minute.
-# A merge to main deploys production (Vercel Git), so this copy never merges on its own:
+# A merge to main deploys production (the last step starts deploy-production.yml), so this copy never merges on its own:
 # every passed task opens a PR that waits for the autopilot:approved label, and a merge
 # also waits until the shared Vercel quota has more than 20 deploys left.
 
@@ -117,3 +117,21 @@ jobs:
             args+=(--max-tasks "$INPUT_MAX_TASKS")
           fi
           exec python3 .autopilot/autopilot.py "${args[@]}"
+
+      - name: Deploy what this run merged
+        # A push made with GITHUB_TOKEN starts no push workflow, so the deploy is started here. The excluded
+        # paths are the paths-ignore of deploy-production.yml: files the site does not use.
+        if: always() && vars.DEPLOY_FROM_GITHUB == 'on'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.sha }}
+        run: |
+          git fetch --quiet origin main
+          merged="$(git log --format=%h --committer='autopilot\[bot\]' "$BEFORE..origin/main")"
+          if [ -z "$merged" ]; then echo "nothing merged by this run"; exit 0; fi
+          if git diff --quiet "$BEFORE" origin/main -- . ':!docs' ':!DOCPACK' ':!e2e' ':!tests' \
+            ':!.github' ':!.autopilot' ':(exclude,glob)*.md'; then
+            echo "no site file changed"; exit 0
+          fi
+          gh workflow run deploy-production.yml --repo "$GITHUB_REPOSITORY" --ref main -f mode=live
+          echo "deploy started"
