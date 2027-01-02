@@ -14,7 +14,7 @@ repo นี้เป็นเจ้าของ copy ของตัวเอง
 
 ## ⚠️ กติกาที่ต่างจาก pilot: merge = deploy production → ต้องอนุมัติทุก PR
 
-repo นี้ต่อ Vercel Git อยู่ (project `owner-web`, production branch `main`)
+ทุก merge เข้า `main` ถูก deploy ขึ้น Vercel project `owner-web` โดย `deploy-production.yml` (build บน GitHub ตั้งแต่ ม.ค. 2027)
 การ merge เข้า `main` จึง**เท่ากับ deploy production** และใช้โควตา Vercel free plan **100 deploy/24 ชม. ที่ใช้ร่วมกันทั้ง team**
 ต่างจาก pilot ที่ merge แล้วยังไม่ deploy ดังนั้น copy นี้**ไม่ merge เองเลย** (`merge.mode: pr-approval`):
 
@@ -24,7 +24,7 @@ repo นี้ต่อ Vercel Git อยู่ (project `owner-web`, production
    ถ้า merge แล้วยังเหลือ**อย่างน้อย 20** (`merge.min_free_vercel_deploys`) จึง merge ใน clone ของ runner แล้ว push (merge-locally ไม่ใช้ `gh pr merge`)
    ถ้าไม่พอ หรือนับไม่ได้ (ไม่มี `VERCEL_TOKEN` หรือ API error) ให้**เลื่อน**ไป run ถัดไป บันทึก `postponed_quota` ใน ledger และแจ้ง Telegram ⏳
 4. ถ้า `main` ขยับไปแล้ว loop จะรัน gate คำสั่งทั้งหมดใหม่บน tree ที่ merge แล้วก่อน push
-5. หลัง push Vercel deploy production เอง และ `deploy-smoke.yml` ตรวจหน้าจริงจาก deployment status
+5. หลัง push ขั้นสุดท้ายของ `autopilot.yml` สั่ง `deploy-production.yml` ซึ่ง deploy ตรวจหน้าจริง และย้อนกลับเองถ้าไม่ผ่าน
 
 branch `autopilot/*` ไม่สร้าง preview deploy (`vercel.json` → `git.deploymentEnabled: {"autopilot/*": false}`) เพื่อไม่ให้กินโควตาร่วม
 **CI บน PR ของ autopilot (เจ้าของสั่ง 2026-10-26):** PR ที่เปิดด้วย `GITHUB_TOKEN` ไม่ trigger workflow อื่น (ข้อจำกัดของ GitHub) loop จึง**สั่ง `ci.yml` ด้วย `workflow_dispatch` บน branch ของ PR เอง** (ต้องมี `actions: write`) ทั้งหลังเปิด PR และทุกต้น run สำหรับ PR ที่ยังไม่มี CI บน head

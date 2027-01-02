@@ -136,6 +136,17 @@ remote backend ต้องเป็น HTTPS origin ที่กำหนดใ
 ไม่รับ credentials, path, query หรือ fragment ใน origin และไม่ตาม upstream redirects
 production ไม่มี loopback/default-origin fallback; metadata จำกัดเวลา 8–15 วินาที, Production 30 วินาที
 
+## Deploy ขึ้น owner.bookchaowalit.com
+
+push เข้า `main` ที่แก้ตัวเว็บ: `.github/workflows/deploy-production.yml` build บน GitHub (ฟรี เพราะ repo เปิดสาธารณะ) แล้วส่งไฟล์สำเร็จขึ้น Vercel
+สลับโดเมน ตรวจเว็บ และย้อนกลับเวอร์ชันเดิมเองถ้าตรวจไม่ผ่าน Vercel ยัง build เฉพาะ branch `preview/**`
+
+- deploy เฉพาะตอนตัวแปร `DEPLOY_FROM_GITHUB` ของ repo เป็น `on` ถ้าไม่ใช่ `main` จะไม่ถูก deploy เลย
+- สั่งเอง: รัน workflow โหมด `live` ส่วนโหมด `trial` ส่งขึ้นไปแต่คนยังเห็นเว็บเดิม
+- กุญแจคือ token ของ Vercel เฉพาะโปรเจกต์นี้ เก็บเป็น secret `VERCEL_TOKEN` ของ environment `vercel-production` (เฉพาะ `main`) อายุ 1 ปี
+- autopilot merge ด้วย `GITHUB_TOKEN` ซึ่งไม่เริ่ม workflow ของ push `autopilot.yml` จึงสั่ง deploy เองหลัง merge
+- กลับไป build บน Vercel: ตั้ง `main` เป็น `true` ใน `vercel.json` และตัวแปรเป็น `off` พร้อมกัน
+
 ## Authentication และ Vercel
 
 ตั้ง Root Directory ของ Vercel เป็น `apps/solo-web`; `vercel.json` ใช้ Next.js และ function budget 60 วินาที
