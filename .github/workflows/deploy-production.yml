@@ -79,6 +79,17 @@ jobs:
           fi
           vercel pull --yes --environment=production
 
+      # The log of a public repository is public, so the build gets no server key at all: the site reads
+      # those from Vercel while it runs. Prints names only.
+      - name: Keep only what the build needs
+        timeout-minutes: 1
+        run: |
+          file=.vercel/.env.production.local
+          keep='^(NEXT_PUBLIC_[A-Z0-9_]+|VERCEL|VERCEL_ENV|VERCEL_TARGET_ENV|VERCEL_URL)='
+          grep -E "$keep" "$file" > "$file.kept" || true
+          mv "$file.kept" "$file"
+          cut -d= -f1 "$file"
+
       # The site must not be built without these (no error reports, for example), which happens
       # when Vercel gives an empty value for a variable marked sensitive. Prints names only.
       - name: Check the public build variables
@@ -154,7 +165,7 @@ jobs:
 
       - name: Go back to the version before
         timeout-minutes: 6
-        if: failure() && steps.promote.outcome != 'skipped' && steps.before.outputs.id != ''
+        if: (failure() || cancelled()) && steps.promote.outcome != 'skipped' && steps.before.outputs.id != ''
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
           PREVIOUS: ${{ steps.before.outputs.id }}

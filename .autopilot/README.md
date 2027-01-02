@@ -14,7 +14,7 @@ repo นี้เป็นเจ้าของ copy ของตัวเอง
 
 ## ⚠️ กติกาที่ต่างจาก pilot: merge = deploy production → ต้องอนุมัติทุก PR
 
-ทุก merge เข้า `main` ถูก deploy ขึ้น Vercel project `owner-web` โดย `deploy-production.yml` (build บน GitHub ตั้งแต่ ม.ค. 2027)
+merge เข้า `main` ที่แก้ไฟล์ของเว็บถูก deploy (เมื่อตัวแปร `DEPLOY_FROM_GITHUB` เป็น `on`) ขึ้น Vercel project `owner-web` โดย `deploy-production.yml` (build บน GitHub ตั้งแต่ ม.ค. 2027)
 การ merge เข้า `main` จึง**เท่ากับ deploy production** และใช้โควตา Vercel free plan **100 deploy/24 ชม. ที่ใช้ร่วมกันทั้ง team**
 ต่างจาก pilot ที่ merge แล้วยังไม่ deploy ดังนั้น copy นี้**ไม่ merge เองเลย** (`merge.mode: pr-approval`):
 

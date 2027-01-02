@@ -145,7 +145,7 @@ push เข้า `main` ที่แก้ตัวเว็บ: `.github/workf
 - สั่งเอง: รัน workflow โหมด `live` ส่วนโหมด `trial` ส่งขึ้นไปแต่คนยังเห็นเว็บเดิม
 - กุญแจคือ token ของ Vercel เฉพาะโปรเจกต์นี้ เก็บเป็น secret `VERCEL_TOKEN` ของ environment `vercel-production` (เฉพาะ `main`) อายุ 1 ปี
 - autopilot merge ด้วย `GITHUB_TOKEN` ซึ่งไม่เริ่ม workflow ของ push `autopilot.yml` จึงสั่ง deploy เองหลัง merge
-- กลับไป build บน Vercel: ตั้ง `main` เป็น `true` ใน `vercel.json` และตัวแปรเป็น `off` พร้อมกัน
+- กลับไป build บน Vercel: ตั้ง `main` เป็น `true` ใน `vercel.json` และตัวแปรเป็น `off` พร้อมกัน ถ้าเคยย้อนกลับ ให้ promote deployment ล่าสุดใน Vercel หนึ่งครั้ง
 
 ## Authentication และ Vercel
 
